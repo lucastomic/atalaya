@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Atalaya",
+  "version": "0.1.0",
+  "identifier": "dev.atalaya.desktop",
+  "build": {
+    "beforeBuildCommand": "npm run build && npm run build:bridge",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "category": "Productivity",
+    "shortDescription": "Todos tus agentes de Hermes, a la vista.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.png"],
+    "externalBin": ["binaries/atalaya-bridge"],
+    "resources": { "../dist/": "dist/" },
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    }
+  }
+}

@@ -1,0 +1,116 @@
+/**
+ * Cliente JSON-RPC del gateway de Hermes, a través del puente local (/ws).
+ * Respuestas: {id, result|error}. Eventos: {method:'event', params:{type, session_id, payload}}.
+ * Peticiones del servidor (approval, clarify, sudo, secret…): {id, method, params} → respondemos {id, result}.
+ */
+export type ConnState = 'idle' | 'connecting' | 'open' | 'error'
+export interface GatewayEvent { type: string; session_id?: string; payload?: any; seq?: number }
+export interface ServerRequest { id: string | number; method: string; params: any }
+export class RpcError extends Error {
+  constructor(public code: number, message: string, public data?: any) { super(message) }
+}
+
+type Pending = { resolve: (v: any) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
+
+export class Gateway {
+  private ws: WebSocket | null = null
+  private nextId = 1
+  private pending = new Map<string, Pending>()
+  private retry = 0
+  private stopped = false
+  private ping: ReturnType<typeof setInterval> | null = null
+  state: ConnState = 'idle'
+  lastError: string | null = null
+
+  onState: (s: ConnState, error: string | null) => void = () => {}
+  onEvent: (e: GatewayEvent) => void = () => {}
+  onServerRequest: (r: ServerRequest) => void = () => {}
+  onReady: () => void = () => {}
+
+  constructor(private url: string) {}
+
+  connect() {
+    this.stopped = false
+    this.setState('connecting', null)
+    const ws = new WebSocket(this.url)
+    this.ws = ws
+    ws.onmessage = ev => this.handle(ev.data as string)
+    ws.onclose = ev => {
+      if (this.ws !== ws) return
+      this.ws = null
+      if (this.ping) clearInterval(this.ping)
+      for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new Error('Conexión perdida')) }
+      this.pending.clear()
+      if (this.stopped) return
+      if (this.state !== 'error') this.setState('connecting', ev.code === 4001 ? this.lastError : 'Reconectando…')
+      const delay = Math.min(15000, 500 * 2 ** this.retry++)
+      setTimeout(() => this.connect(), delay)
+    }
+  }
+
+  close() { this.stopped = true; this.ws?.close() }
+
+  private setState(s: ConnState, error: string | null) {
+    this.state = s
+    this.lastError = error
+    this.onState(s, error)
+  }
+
+  private handle(raw: string) {
+    let m: any
+    try { m = JSON.parse(raw) } catch { return }
+    if (m.method === 'atalaya.status') {
+      const { state, message } = m.params ?? {}
+      if (state === 'error') this.setState('error', message ?? 'Error de conexión')
+      else if (state === 'connecting') this.setState('connecting', null)
+      return
+    }
+    if (m.method === 'event') {
+      const ev = m.params as GatewayEvent
+      if (ev?.type === 'gateway.ready') void this.ready()
+      else this.onEvent(ev)
+      return
+    }
+    if (m.method && m.id !== undefined && m.id !== null) { this.onServerRequest({ id: m.id, method: m.method, params: m.params }); return }
+    if (m.id !== undefined && m.id !== null) {
+      const p = this.pending.get(String(m.id))
+      if (!p) return
+      this.pending.delete(String(m.id))
+      clearTimeout(p.timer)
+      if (m.error) p.reject(new RpcError(m.error.code, m.error.data?.reason ?? m.error.message, m.error.data))
+      else p.resolve(m.result)
+    }
+  }
+
+  private async ready() {
+    this.retry = 0
+    try { await this.call('client.capabilities', { server_requests: true }) } catch { /* gateways antiguos */ }
+    this.setState('open', null)
+    if (this.ping) clearInterval(this.ping)
+    this.ping = setInterval(() => {
+      this.call('gateway.ping', {}, 10000).catch(() => { if (this.state === 'open') this.ws?.close() })
+    }, 25000)
+    this.onReady()
+  }
+
+  call<T = any>(method: string, params: Record<string, unknown> = {}, timeoutMs = 120000): Promise<T> {
+    return new Promise((resolve, reject) => {
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) { reject(new Error('Sin conexión con Hermes')); return }
+      const id = `a${this.nextId++}`
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`${method}: sin respuesta`)) }, timeoutMs)
+      this.pending.set(id, { resolve, reject, timer })
+      this.ws.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
+    })
+  }
+
+  respond(id: string | number, result: unknown) {
+    this.ws?.send(JSON.stringify({ jsonrpc: '2.0', id, result }))
+  }
+}
+
+export const uuid = () => crypto.randomUUID()
+
+export function bridgeUrl() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  return `${proto}://${location.host}/ws`
+}

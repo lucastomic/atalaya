@@ -1,0 +1,44 @@
+{
+  "name": "atalaya",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Interfaz de escritorio propia para Hermes: todos tus agentes, a la vista.",
+  "scripts": {
+    "dev": "concurrently -k -n bridge,ui -c yellow,cyan \"tsx watch server/bridge.ts\" \"vite\"",
+    "build": "tsc --noEmit -p . && vite build",
+    "start": "NODE_ENV=production tsx server/bridge.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "build:bridge": "esbuild server/bridge.ts --bundle --platform=node --format=esm --target=es2022 --external:bufferutil --external:utf-8-validate --outfile=build/bridge.mjs --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\" && deno compile --allow-all --no-npm --output src-tauri/binaries/atalaya-bridge-aarch64-apple-darwin build/bridge.mjs",
+    "app": "tauri build --bundles app",
+    "app:dmg": "tauri build"
+  },
+  "dependencies": {
+    "lucide-react": "^0.460.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "ws": "8.18.0",
+    "zustand": "5.0.5"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0",
+    "@types/node": "22.15.30",
+    "@types/react": "19.1.6",
+    "@types/react-dom": "19.1.6",
+    "@types/ws": "8.18.1",
+    "@vitejs/plugin-react": "4.5.2",
+    "concurrently": "9.1.2",
+    "esbuild": "^0.25.5",
+    "tsx": "4.20.3",
+    "typescript": "5.8.3",
+    "vite": "6.3.5"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lucastomic/atalaya.git"
+  },
+  "homepage": "https://github.com/lucastomic/atalaya"
+}

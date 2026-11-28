@@ -1,0 +1,14 @@
+node_modules/
+dist/
+spike/node_modules/
+*.log
+.DS_Store
+
+# Tauri
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/
+build/
+
+# Scripts de prueba locales (usan sesiones reales)
+spike/

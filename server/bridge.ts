@@ -1,0 +1,392 @@
+/**
+ * Puente local de Atalaya.
+ *
+ * - Mantiene UN túnel SSH fijo al gateway de Hermes (127.0.0.1:9120 en la VPS).
+ * - Mantiene UN canal `hermes gateway tickets --serve --json` abierto para pedir tickets sin
+ *   abrir SSH nuevos (cada ticket es de un solo uso y caduca en ~30 s).
+ * - Por cada pestaña del navegador abre un WebSocket al gateway con un ticket `interactive`
+ *   (sirve a todos los perfiles) y reenvía los frames JSON-RPC tal cual en ambos sentidos.
+ *
+ * Solo escucha en 127.0.0.1 y solo acepta conexiones de orígenes locales conocidos.
+ * Nunca escribe tickets en logs.
+ */
+import { spawn, type ChildProcessWithoutNullStreams, type ChildProcess } from 'node:child_process'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { connect as tcpConnect } from 'node:net'
+import { readFile, stat } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import readline from 'node:readline'
+import { WebSocket, WebSocketServer, type RawData } from 'ws'
+
+/**
+ * Configuración local: ~/.config/atalaya/config.json (o la ruta de ATALAYA_CONFIG).
+ *   { "sshHost": "mi-servidor", "hermesBin": "$HOME/.local/bin/hermes", "name": "Ana" }
+ * Las variables de entorno mandan sobre el archivo.
+ */
+type LocalConfig = { sshHost?: string; hermesBin?: string; name?: string }
+const CONFIG_PATH = process.env.ATALAYA_CONFIG ?? join(homedir(), '.config', 'atalaya', 'config.json')
+const CONFIG: LocalConfig = (() => { try { return JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) } catch { return {} } })()
+
+const SSH_HOST = process.env.ATALAYA_SSH_HOST ?? CONFIG.sshHost ?? 'hermes'
+const REMOTE_PORT = Number(process.env.ATALAYA_REMOTE_PORT ?? 9120)
+const TUNNEL_PORT = Number(process.env.ATALAYA_TUNNEL_PORT ?? 19130)
+const BRIDGE_PORT = Number(process.env.ATALAYA_BRIDGE_PORT ?? 4317)
+const HERMES_BIN = process.env.ATALAYA_HERMES_BIN ?? CONFIG.hermesBin ?? '$HOME/.local/bin/hermes'
+// En la app de escritorio, Tauri pasa ATALAYA_DIST con la ruta de la interfaz compilada.
+const DIST = process.env.ATALAYA_DIST ?? fileURLToPath(new URL('../dist', import.meta.url))
+const PROD = process.env.NODE_ENV === 'production' || !!process.env.ATALAYA_DIST
+
+const ALLOWED_ORIGINS = new Set([
+  'http://localhost:5173', 'http://127.0.0.1:5173',
+  `http://localhost:${BRIDGE_PORT}`, `http://127.0.0.1:${BRIDGE_PORT}`,
+  'tauri://localhost', 'http://tauri.localhost'
+])
+
+const SSH_OPTS = ['-o', 'BatchMode=yes', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3', '-o', 'ConnectTimeout=10']
+
+const log = (...args: unknown[]) => console.log(`[bridge ${new Date().toISOString().slice(11, 19)}]`, ...args)
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+// ---------------------------------------------------------------- túnel SSH
+
+class Tunnel {
+  private proc: ChildProcess | null = null
+  private starting: Promise<void> | null = null
+
+  ensure(): Promise<void> {
+    if (this.proc && this.proc.exitCode === null) return this.waitPort(4000)
+    if (!this.starting) this.starting = this.start().finally(() => { this.starting = null })
+    return this.starting
+  }
+
+  private async start() {
+    log(`abriendo túnel ${TUNNEL_PORT} → ${SSH_HOST}:${REMOTE_PORT}`)
+    const proc = spawn('ssh', ['-N', ...SSH_OPTS, '-o', 'ExitOnForwardFailure=yes',
+      '-L', `127.0.0.1:${TUNNEL_PORT}:127.0.0.1:${REMOTE_PORT}`, SSH_HOST], { stdio: ['ignore', 'ignore', 'pipe'] })
+    this.proc = proc
+    let stderr = ''
+    proc.stderr?.on('data', d => { stderr += d.toString() })
+    proc.on('exit', code => {
+      if (this.proc === proc) this.proc = null
+      log(`túnel cerrado (código ${code})${stderr.trim() ? ': ' + stderr.trim().split('\n').pop() : ''}`)
+    })
+    await this.waitPort(15000)
+  }
+
+  private async waitPort(timeoutMs: number) {
+    const until = Date.now() + timeoutMs
+    while (Date.now() < until) {
+      if (!this.proc || this.proc.exitCode !== null) throw new Error('El túnel SSH no arrancó. ¿Llegas a la VPS por Tailscale?')
+      const ok = await new Promise<boolean>(res => {
+        const s = tcpConnect(TUNNEL_PORT, '127.0.0.1')
+        s.once('connect', () => { s.destroy(); res(true) })
+        s.once('error', () => res(false))
+      })
+      if (ok) return
+      await sleep(150)
+    }
+    throw new Error('El túnel SSH no respondió a tiempo')
+  }
+
+  stop() { this.proc?.kill() }
+}
+
+// ---------------------------------------------------------------- canal de tickets
+
+type TicketReply = { id: number; ok: boolean; ticket?: string; error?: { code: string; message: string } }
+
+class TicketChannel {
+  private proc: ChildProcessWithoutNullStreams | null = null
+  private ready: Promise<void> | null = null
+  private nextId = 1
+  private pending = new Map<number, { resolve: (r: TicketReply) => void; reject: (e: Error) => void }>()
+
+  private open(): Promise<void> {
+    if (this.ready) return this.ready
+    this.ready = new Promise<void>((resolve, reject) => {
+      log('abriendo canal de tickets')
+      const proc = spawn('ssh', [...SSH_OPTS, SSH_HOST, `${HERMES_BIN} gateway tickets --serve --json`])
+      this.proc = proc
+      const timer = setTimeout(() => { reject(new Error('El gateway no respondió al pedir tickets')); proc.kill() }, 25000)
+      let stderr = ''
+      proc.stderr.on('data', d => { stderr += d.toString() })
+      readline.createInterface({ input: proc.stdout }).on('line', line => {
+        let msg: any
+        try { msg = JSON.parse(line) } catch { return }
+        if (msg.type === 'hello') { clearTimeout(timer); log('gateway listo, instancia', String(msg.endpoint?.instance_id ?? '').slice(0, 8)); resolve(); return }
+        if (msg.type === 'error') { clearTimeout(timer); reject(new Error(`Gateway no disponible: ${msg.error?.message ?? msg.error?.code}`)); return }
+        const p = this.pending.get(msg.id)
+        if (p) { this.pending.delete(msg.id); p.resolve(msg) }
+      })
+      proc.on('exit', code => {
+        clearTimeout(timer)
+        if (this.proc === proc) { this.proc = null; this.ready = null }
+        for (const p of this.pending.values()) p.reject(new Error('Canal de tickets cerrado'))
+        this.pending.clear()
+        reject(new Error(`Canal de tickets cerrado (código ${code})${stderr.trim() ? ': ' + stderr.trim().split('\n').pop() : ''}`))
+      })
+    })
+    this.ready.catch(() => { this.ready = null })
+    return this.ready
+  }
+
+  async ticket(purpose: 'interactive' | 'native-http', profile?: string, retry = true): Promise<string> {
+    await this.open()
+    const id = this.nextId++
+    const reply = await new Promise<TicketReply>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject })
+      this.proc!.stdin.write(JSON.stringify(profile ? { id, purpose, profile } : { id, purpose }) + '\n')
+      setTimeout(() => { if (this.pending.delete(id)) reject(new Error('Ticket: sin respuesta')) }, 10000)
+    })
+    if (reply.ok && reply.ticket) return reply.ticket
+    if (retry && reply.error?.code === 'ticket_unavailable') { this.restart(); return this.ticket(purpose, profile, false) }
+    throw new Error(`Ticket rechazado: ${reply.error?.code ?? 'desconocido'}`)
+  }
+
+  restart() { this.proc?.kill(); this.proc = null; this.ready = null }
+  stop() { this.proc?.stdin.end(); this.proc?.kill() }
+}
+
+const tunnel = new Tunnel()
+const tickets = new TicketChannel()
+
+async function openUpstream(): Promise<WebSocket> {
+  await tunnel.ensure()
+  const ticket = await tickets.ticket('interactive')
+  const ws = new WebSocket(`ws://127.0.0.1:${TUNNEL_PORT}/api/ws`, ['hermes-gateway-v1', `hermes-gateway-ticket.${ticket}`])
+  await new Promise<void>((resolve, reject) => {
+    const t = setTimeout(() => { ws.terminate(); reject(new Error('El gateway no abrió el socket a tiempo')) }, 15000)
+    ws.once('open', () => { clearTimeout(t); resolve() })
+    ws.once('unexpected-response', (_req, res) => { clearTimeout(t); reject(new Error(`El gateway rechazó el socket (HTTP ${res.statusCode})`)) })
+    ws.once('error', e => { clearTimeout(t); reject(e) })
+  })
+  return ws
+}
+
+// ---------------------------------------------------------------- HTTP del gateway
+
+/** Una petición HTTP al gateway con un ticket de un solo uso para ese perfil. */
+async function gatewayHttp(method: 'GET' | 'PATCH' | 'POST', path: string, profile: string, body?: unknown) {
+  await tunnel.ensure()
+  const ticket = await tickets.ticket('native-http', profile)
+  const res = await fetch(`http://127.0.0.1:${TUNNEL_PORT}${path}`, {
+    method,
+    headers: { 'X-Hermes-Gateway-Ticket': ticket, ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  })
+  const text = await res.text()
+  if (!res.ok) throw Object.assign(new Error(`Gateway ${res.status}: ${text.slice(0, 200)}`), { status: res.status })
+  return text ? JSON.parse(text) : {}
+}
+
+const PROFILE_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i
+const ROW_FIELDS = ['id', 'runtime_revision', 'title', 'preview', 'profile', 'source', 'started_at', 'last_active', 'ended_at', 'message_count', 'unread', 'is_active', 'pinned', 'archived', 'parent_session_id'] as const
+
+/** GET /api/hermes/conversations?profile=x&limit=n — conversaciones recientes de un perfil (≈0,4 s). */
+async function conversations(profile: string, limit: number) {
+  // Fuera las ejecuciones de cron (salen en "Programadas") y las de subagentes.
+  const q = new URLSearchParams({ recents_profile: profile, recents_limit: String(limit), recents_exclude: 'cron,subagent', cron_limit: '1', messaging_limit: '1' })
+  const data = await gatewayHttp('GET', `/api/profiles/sessions/sidebar?${q}`, profile)
+  const rows: any[] = data?.recents?.sessions ?? []
+  return rows.map(r => Object.fromEntries(ROW_FIELDS.map(k => [k, r[k] ?? null])))
+}
+
+// Tipos que pueden ejecutar código si se abren directamente: se sirven en un origen aislado.
+const ACTIVE_TYPES = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|application\/xml|text\/xml)/i
+
+/**
+ * GET /api/hermes/file?path=/abs/ruta&profile=p&download=1
+ * Reenvía en streaming `/api/files/download` del gateway (respeta su política de rutas y tamaños).
+ */
+async function serveFile(url: URL, res: ServerResponse) {
+  const path = url.searchParams.get('path') ?? ''
+  const profile = url.searchParams.get('profile') ?? undefined
+  if (!path || path.includes('\0') || !(path.startsWith('/') || path.startsWith('~/'))) { json(res, 400, { error: 'ruta no válida' }); return }
+  if (profile && !PROFILE_RE.test(profile)) { json(res, 400, { error: 'perfil no válido' }); return }
+  await tunnel.ensure()
+  const ticket = await tickets.ticket('native-http', profile)
+  const q = new URLSearchParams({ path })
+  if (profile) q.set('profile', profile)
+  const upstream = await fetch(`http://127.0.0.1:${TUNNEL_PORT}/api/files/download?${q}`, { headers: { 'X-Hermes-Gateway-Ticket': ticket } })
+  if (!upstream.ok || !upstream.body) {
+    const text = await upstream.text().catch(() => '')
+    let detail = text
+    try { detail = JSON.parse(text).detail ?? text } catch { /* texto plano */ }
+    json(res, upstream.status === 401 ? 502 : upstream.status, { error: String(detail).slice(0, 200) })
+    return
+  }
+  const type = upstream.headers.get('content-type') ?? 'application/octet-stream'
+  const name = path.split('/').pop() ?? 'archivo'
+  const headers: Record<string, string> = {
+    'content-type': type,
+    'x-content-type-options': 'nosniff',
+    'cache-control': 'private, max-age=60',
+    'content-disposition': `${url.searchParams.get('download') ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(name)}`
+  }
+  const len = upstream.headers.get('content-length')
+  if (len) headers['content-length'] = len
+  if (ACTIVE_TYPES.test(type)) headers['content-security-policy'] = 'sandbox allow-scripts allow-popups; default-src * data: blob: \'unsafe-inline\' \'unsafe-eval\''
+  res.writeHead(200, headers)
+  const { Readable } = await import('node:stream')
+  Readable.fromWeb(upstream.body as any).on('error', () => res.destroy()).pipe(res)
+}
+
+const json = (res: ServerResponse, status: number, body: unknown) =>
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body))
+
+async function readBody(req: IncomingMessage, max = 64_000): Promise<any> {
+  let raw = ''
+  for await (const chunk of req) { raw += chunk; if (raw.length > max) throw Object.assign(new Error('Archivo demasiado grande'), { status: 413 }) }
+  return raw ? JSON.parse(raw) : {}
+}
+
+async function handleApi(req: IncomingMessage, res: ServerResponse) {
+  // Protección CSRF: solo orígenes locales conocidos (un GET del mismo origen puede no llevar Origin).
+  const origin = req.headers.origin
+  if (origin && !ALLOWED_ORIGINS.has(origin)) { json(res, 403, { error: 'origen no permitido' }); return }
+  if (req.method !== 'GET' && !origin) { json(res, 403, { error: 'falta origen' }); return }
+  const url = new URL(req.url ?? '/', 'http://x')
+  try {
+    if (req.method === 'GET' && url.pathname === '/api/hermes/conversations') {
+      const profile = url.searchParams.get('profile') ?? ''
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 30) || 30, 1), 200)
+      if (!PROFILE_RE.test(profile)) { json(res, 400, { error: 'perfil no válido' }); return }
+      json(res, 200, { profile, sessions: await conversations(profile, limit) })
+      return
+    }
+    if (req.method === 'POST' && url.pathname === '/api/hermes/read') {
+      const { profile, session_id, unread, revision } = await readBody(req)
+      if (!PROFILE_RE.test(profile ?? '') || typeof session_id !== 'string' || !session_id) { json(res, 400, { error: 'parámetros no válidos' }); return }
+      // Escritura con control de concurrencia: request_id + revisión esperada. Si la revisión que trae
+      // la interfaz está desfasada, se relee la fila y se reintenta una vez.
+      const patch = (expected_revision: number) => gatewayHttp('PATCH', `/api/sessions/${encodeURIComponent(session_id)}`, profile,
+        { unread: !!unread, profile, request_id: crypto.randomUUID(), expected_revision })
+      // El endpoint de la barra lateral cachea por parámetros: un límite aleatorio fuerza datos frescos.
+      const current = async () => (await conversations(profile, 150 + Math.floor(Math.random() * 50))).find(r => r.id === session_id)?.runtime_revision as number | undefined
+      let rev: number | undefined = Number.isInteger(revision) ? revision : await current()
+      if (rev === undefined) { json(res, 404, { error: 'sesión no encontrada' }); return }
+      try { await patch(rev) } catch (e: any) {
+        if (e?.status !== 409) throw e
+        rev = await current()
+        if (rev === undefined) throw e
+        await patch(rev)
+      }
+      json(res, 200, { ok: true })
+      return
+    }
+    if (req.method === 'GET' && url.pathname === '/api/hermes/config') {
+      json(res, 200, { name: process.env.ATALAYA_NAME ?? CONFIG.name ?? null, sshHost: SSH_HOST })
+      return
+    }
+    if (req.method === 'POST' && url.pathname === '/api/hermes/image-upload') {
+      // Imagen para adjuntar a un mensaje: Hermes la guarda en el perfil y devuelve su ruta,
+      // que luego viaja en prompt.submit como attachments: [{path, mime}].
+      const { profile, data_url, filename } = await readBody(req, 40_000_000)
+      if (!PROFILE_RE.test(profile ?? '') || typeof data_url !== 'string' || !data_url.startsWith('data:image/')) { json(res, 400, { error: 'imagen no válida' }); return }
+      const r = await gatewayHttp('POST', `/api/chat/image-upload?profile=${encodeURIComponent(profile)}`, profile, { data_url, filename: String(filename ?? 'imagen').slice(0, 120) })
+      json(res, 200, { path: r.path, mime: r.mime_type, name: r.name, bytes: r.bytes })
+      return
+    }
+    if (req.method === 'GET' && url.pathname === '/api/hermes/file') {
+      await serveFile(url, res)
+      return
+    }
+    json(res, 404, { error: 'no encontrado' })
+  } catch (e: any) {
+    log('API', url.pathname, 'falló:', e?.message)
+    json(res, e?.status && e.status < 500 ? e.status : 502, { error: e?.message ?? String(e) })
+  }
+}
+
+// ---------------------------------------------------------------- servidor local
+
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' }
+
+async function serveStatic(req: IncomingMessage, res: ServerResponse) {
+  const url = new URL(req.url ?? '/', 'http://x')
+  let path = normalize(join(DIST, decodeURIComponent(url.pathname)))
+  if (!path.startsWith(DIST)) { res.writeHead(403).end(); return }
+  try { if ((await stat(path)).isDirectory()) path = join(path, 'index.html') } catch { path = join(DIST, 'index.html') }
+  try {
+    const body = await readFile(path)
+    res.writeHead(200, { 'content-type': MIME[extname(path)] ?? 'application/octet-stream' }).end(body)
+  } catch { res.writeHead(404).end('Ejecuta `npm run build` primero') }
+}
+
+const server = createServer((req, res) => {
+  if (req.url === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, host: SSH_HOST })); return }
+  if (req.url?.startsWith('/api/hermes/')) { void handleApi(req, res); return }
+  if (PROD) { void serveStatic(req, res); return }
+  res.writeHead(404).end('En desarrollo la interfaz la sirve Vite en http://127.0.0.1:5173')
+})
+
+const wss = new WebSocketServer({
+  server,
+  path: '/ws',
+  verifyClient: ({ origin }: { origin?: string }) => {
+    const ok = !origin || ALLOWED_ORIGINS.has(origin)
+    if (!ok) log('conexión rechazada desde origen', origin)
+    return ok
+  }
+})
+
+const status = (client: WebSocket, state: string, message?: string) => {
+  if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ jsonrpc: '2.0', method: 'atalaya.status', params: { state, message } }))
+}
+
+wss.on('connection', async client => {
+  const queue: RawData[] = []
+  let upstream: WebSocket | null = null
+  let closed = false
+  client.on('message', data => { if (upstream?.readyState === WebSocket.OPEN) upstream.send(data.toString()); else queue.push(data) })
+  client.on('close', () => { closed = true; upstream?.close() })
+
+  status(client, 'connecting')
+  try {
+    const t0 = Date.now()
+    upstream = await openUpstream()
+    if (closed) { upstream.close(); return }
+    log(`socket abierto en ${Date.now() - t0} ms`)
+    for (const d of queue.splice(0)) upstream.send(d.toString())
+    upstream.on('message', d => { if (client.readyState === WebSocket.OPEN) client.send(d.toString()) })
+    upstream.on('close', (code, reason) => {
+      log(`gateway cerró el socket (${code} ${reason.toString()})`)
+      if (client.readyState === WebSocket.OPEN) client.close(4000, 'upstream closed')
+    })
+    upstream.on('error', e => log('error del socket del gateway:', e.message))
+    status(client, 'open')
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e)
+    log('no se pudo conectar:', message)
+    status(client, 'error', message)
+    client.close(4001, 'upstream failed')
+  }
+})
+
+server.listen(BRIDGE_PORT, '127.0.0.1', () => {
+  log(`escuchando en http://127.0.0.1:${BRIDGE_PORT} (host SSH: ${SSH_HOST})`)
+  // Calentar el túnel y el canal para que la primera conexión sea instantánea.
+  tunnel.ensure().then(() => tickets.ticket('native-http')).catch(e => log('precalentado falló:', e.message))
+})
+
+let stopping = false
+const shutdown = () => {
+  if (stopping) return
+  stopping = true
+  log('cerrando: túnel y canal de tickets')
+  tickets.stop(); tunnel.stop(); server.close()
+  setTimeout(() => process.exit(0), 150)
+}
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)
+
+// En la app de escritorio el puente es un proceso hijo de Tauri: se apaga cuando la app le
+// escribe "quit" o, si la app muere de golpe, cuando queda huérfano (ppid 1).
+if (process.env.ATALAYA_DIST) {
+  readline.createInterface({ input: process.stdin }).on('line', l => { if (l.trim() === 'quit') shutdown() }).on('close', shutdown)
+  const parent = process.ppid
+  setInterval(() => { if (process.ppid !== parent || process.ppid === 1) shutdown() }, 1000).unref()
+}

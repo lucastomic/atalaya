@@ -1,0 +1,19 @@
+#!/bin/zsh
+# Arranca el puente de Atalaya (si no está ya corriendo) y abre la app en una ventana propia de Chrome.
+set -e
+DIR="${0:A:h:h}"
+PORT="${ATALAYA_BRIDGE_PORT:-4317}"
+LOG="$HOME/Library/Logs/atalaya.log"
+
+if ! curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
+  cd "$DIR"
+  [ -d dist ] || npm run build >/dev/null
+  nohup npm start >>"$LOG" 2>&1 &
+  for i in {1..50}; do curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break; sleep 0.1; done
+fi
+
+if [ -d "/Applications/Google Chrome.app" ]; then
+  open -na "Google Chrome" --args --app="http://127.0.0.1:$PORT" --window-size=1440,900
+else
+  open "http://127.0.0.1:$PORT"
+fi

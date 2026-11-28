@@ -1,0 +1,180 @@
+/* Atalaya — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --surface: #121211; /* Fondo de la ventana y de los paneles de chat. */
+  --surface-raised: #1a1a18; /* Tarjetas, menús, paleta de comandos, caja de escritura. */
+  --surface-sunken: #0c0c0b; /* Barras laterales, bloques de código, herramientas plegadas. */
+  --line: #2a2926; /* Hairline de 1px entre paneles, filas y secciones. Decorativo: nunca es el único borde de un control. */
+  --line-strong: #45433e; /* Separador con más presencia: borde del panel activo en reposo, divisores de la rejilla. */
+  --line-control: #6e6b64; /* Borde de controles (inputs, casillas, chips sin relleno). ≥3:1 sobre surface, surface-raised y surface-sunken en ambos temas. */
+  --ink: #ecebe7; /* Texto principal sobre surface, surface-raised y surface-sunken. También relleno del botón primario y del logo. */
+  --ink-muted: #a09d96; /* Texto secundario, metadatos, horas, atajos; sobre las tres superficies (≥5:1). */
+  --on-ink: #121211; /* Texto e iconos sobre un relleno ink (botón primario). */
+  --fuego: #ff7a1a; /* EL color de la marca y la única señal de “te necesita”: el punto del logo, el estado needs, el contador de la bandeja. Nunca decorativo, nunca en botones ni enlaces. */
+  --fuego-ink: #ff8f40; /* Texto en naranja (“Te necesita”) sobre las superficies o fuego-soft. */
+  --fuego-soft: #3a1c0a; /* Fondo tenue de una fila o aviso que espera respuesta, detrás de fuego-ink. */
+  --on-fuego: #121211; /* Número del contador sobre un relleno fuego. Nunca blanco (no llega a 4.5:1). */
+  --vigia: #6fa0f2; /* Estado “trabajando”, anillo de foco y enlaces. Azul frente a naranja: se distinguen sin depender del matiz. */
+  --vigia-soft: #15233b; /* Fondo tenue detrás de texto vigia (selección, fila activa). */
+  --listo: #7fbf8a; /* Texto o marca de “lista/terminada” y aprobaciones concedidas; sobre las tres superficies. */
+  --peligro: #f97066; /* Errores de conexión e interrupciones. Siempre con palabra o icono, nunca solo color. */
+  --focus: var(--vigia); /* Color del anillo de foco de teclado (alias de vigia). */
+  --orb-1: #4cc59c; /* Orbe del agente 1 (por orden en la lista de perfiles). Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-2: #8b8bf0; /* Orbe del agente 2 (por orden en la lista de perfiles). Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-3: #e46bb1; /* Orbe del agente 3 (por orden en la lista de perfiles). Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-4: #78a9d1; /* Orbe del agente 4 (por orden en la lista de perfiles). Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-5: #a9b84a; /* Orbe del agente 5. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-6: #b383e6; /* Orbe del agente 6. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-7: #4fc0d4; /* Orbe del agente 7. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-8: #ec7a88; /* Orbe del agente 8. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-9: #6cbb6c; /* Orbe del agente 9. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-10: #98a3b3; /* Orbe del agente 10. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-11: #d887ad; /* Orbe del agente 11. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --orb-12: #9aa2ee; /* Orbe del agente 12. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
+  --shadow-pop: 0 12px 32px -6px #000000cc; /* Paleta de comandos (⌘K, ⌘N), menús y notificaciones. Nada más. */
+  --focus-ring: 0 0 0 2px #121211, 0 0 0 4px #6fa0f2; /* Foco de teclado: 2px del color de fondo y 2px de vigia sólido (≥3:1 en todas las superficies). */
+  --fuego-glow: 0 0 0 3px #ff7a1a40; /* Halo del punto fuego cuando un agente te necesita. */
+}
+[data-theme="light"] {
+  --surface: #f6f5f2;
+  --surface-raised: #ffffff;
+  --surface-sunken: #eeede8;
+  --line: #e3e1db;
+  --line-strong: #c9c6be;
+  --line-control: #8c8880;
+  --ink: #1c1b19;
+  --ink-muted: #65625c;
+  --on-ink: #ffffff;
+  --fuego: #e8590c;
+  --fuego-ink: #b5410a;
+  --fuego-soft: #fdebe0;
+  --on-fuego: #1c1b19;
+  --vigia: #2563c9;
+  --vigia-soft: #e6eefb;
+  --listo: #377041;
+  --peligro: #b42318;
+  --focus: var(--vigia);
+  --orb-1: #2a9472;
+  --orb-2: #5656d1;
+  --orb-3: #bf3f8c;
+  --orb-4: #3f7aa6;
+  --orb-5: #76852a;
+  --orb-6: #8a4fbf;
+  --orb-7: #1c8ca1;
+  --orb-8: #c4475a;
+  --orb-9: #3a853a;
+  --orb-10: #66707e;
+  --orb-11: #9c4a6e;
+  --orb-12: #6b74c9;
+  --shadow-pop: 0 8px 24px -6px #1c1b192e, 0 2px 6px #1c1b1914;
+  --focus-ring: 0 0 0 2px #f6f5f2, 0 0 0 4px #2563c9;
+  --fuego-glow: 0 0 0 3px #e8590c33;
+}
+:root {
+  --space-1: 4px; /* Entre orbe y nombre, icono y etiqueta. */
+  --space-2: 8px; /* Relleno interno de chips y botones pequeños. */
+  --space-3: 12px; /* Relleno de filas en listas; separación entre mensajes. */
+  --space-4: 16px; /* Relleno de paneles y tarjetas. */
+  --space-6: 24px; /* Entre secciones de una vista. */
+  --space-8: 32px; /* Márgenes de la pantalla de inicio. */
+  --radius-sm: 4px; /* Kbd, etiquetas, casillas. */
+  --radius-md: 6px; /* Botones, chips, inputs, filas seleccionadas. */
+  --radius-lg: 10px; /* Paneles de chat, tarjetas, paleta de comandos. */
+  --radius-full: 9999px; /* Orbes, puntos de estado, contador. */
+  --border-hairline: 1px; /* Todos los bordes y divisores. */
+  --border-focus: 2px; /* Grosor del anillo de foco. */
+  --font-sans: Geist, system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-greeting: 400 40px/44px var(--font-serif); /* Solo el saludo de la pantalla de inicio. Nada más va en serif. */
+  --text-title: 600 20px/28px var(--font-sans); /* Título de vista (Bandeja, Ajustes). Uno por pantalla. */
+  --text-heading: 600 14px/20px var(--font-sans); /* Cabecera de panel, título de conversación. */
+  --text-body: 400 14px/21px var(--font-sans); /* Mensajes del chat y casi todo el texto. */
+  --text-small: 400 13px/18px var(--font-sans); /* Fragmentos en la lista de conversaciones, avisos. */
+  --text-label: 500 11px/14px var(--font-sans); /* Etiquetas de sección y de estado, en mayúsculas. Nunca para frases. */
+  --text-code: 400 12.5px/19px var(--font-mono); /* Bloques de código, salidas de herramientas, rutas. */
+  --text-kbd: 500 11px/16px var(--font-mono); /* Atajos de teclado dentro de Kbd. */
+}
+.greeting {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.title {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.heading {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.small {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+.code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 19px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/InstrumentSerif-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/InstrumentSerif-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}

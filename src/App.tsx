@@ -1,0 +1,144 @@
+import { useEffect } from 'react'
+import { Inbox, Moon, PanelLeftOpen, Sun } from 'lucide-react'
+import { actions, useStore } from './lib/store'
+import { displayName, orbOf, shortRole } from './lib/agents'
+import { convStatus } from './lib/status'
+import { Sidebar } from './components/Sidebar'
+import { PaneView } from './components/PaneView'
+import { Launcher, Switcher } from './components/Launcher'
+import { InboxRail } from './components/InboxRail'
+import { Viewer } from './components/Viewer'
+import { AgentChip, Button, Greeting, Mark, type Status } from './ui/ds'
+import { isDesktop, setDockBadge } from './lib/desktop'
+
+const cols = (n: number) => (n <= 1 ? 1 : n <= 4 ? 2 : 3)
+const RANK: Record<Status, number> = { needs: 4, working: 3, error: 2, new: 1, ready: 0 }
+
+export function App() {
+  const theme = useStore(s => s.theme)
+  const paneKeys = useStore(s => s.panes.map(p => p.key).join('|'))
+  const panes = useStore(s => s.panes)
+  const launcher = useStore(s => s.launcher.open)
+  const switcher = useStore(s => s.switcher)
+  const conn = useStore(s => s.conn)
+  const connError = useStore(s => s.connError)
+  const profiles = useStore(s => s.profiles)
+  const inboxOpen = useStore(s => s.inboxOpen)
+  const sidebarOpen = useStore(s => s.sidebarOpen)
+  const viewerOpen = useStore(s => s.viewer.tabs.length > 0)
+  const conversations = useStore(s => s.conversations)
+  const orphan = useStore(s => s.orphanAsks.length)
+  const userName = useStore(s => s.userName)
+  const keys = paneKeys ? paneKeys.split('|') : []
+
+  const working = panes.filter(p => p.status === 'working').length + Object.values(conversations).filter(c => c.running && !panes.some(p => p.sessionId === c.id)).length
+  const needs = panes.reduce((n, p) => n + p.asks.length, 0) + orphan
+  const unread = Object.values(conversations).filter(c => c.unread).length + panes.filter(p => p.unread && !(p.sessionId && conversations[p.sessionId]?.unread)).length
+
+  useEffect(() => { actions.init() }, [])
+  useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+  useEffect(() => { if (isDesktop()) document.documentElement.classList.add('is-desktop') }, [])
+  // Dock: lo que te espera manda; si no hay nada, las respuestas sin leer.
+  useEffect(() => { setDockBadge(needs || unread) }, [needs, unread])
+
+  // Soltar archivos en cualquier parte de la ventana: nunca dejar que el navegador abra el archivo.
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')
+    const over = (e: DragEvent) => { if (hasFiles(e)) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy' } }
+    const drop = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); actions.dropFiles(Array.from(e.dataTransfer?.files ?? [])) }
+    window.addEventListener('dragover', over)
+    window.addEventListener('drop', drop)
+    return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop) }
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return
+      const k = e.key.toLowerCase()
+      const f = useStore.getState().focused
+      if (k === 'n') { e.preventDefault(); actions.openLauncher(e.shiftKey) }
+      else if (k === 'k') { e.preventDefault(); actions.openSwitcher() }
+      else if (k === 'i') { e.preventDefault(); actions.toggleInbox() }
+      else if (k === 'b') { e.preventDefault(); actions.toggleSidebar() }
+      else if (k === 'w' && f) { e.preventDefault(); actions.close(f) }
+      else if (k === '.' && f) { e.preventDefault(); void actions.interrupt(f) }
+      else if (/^[1-6]$/.test(k)) { e.preventDefault(); actions.focusIndex(Number(k) - 1) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    document.title = needs ? `(${needs}) Atalaya` : working ? `Atalaya · ${working} trabajando` : 'Atalaya'
+  }, [needs, working])
+
+  const agentStatus = (name: string): Status | undefined => {
+    let best: Status | undefined
+    for (const p of panes) if (p.profile === name) { const s = convStatus(undefined, p); if (!best || RANK[s] > RANK[best]) best = s }
+    return best
+  }
+
+  const workingText = working ? `${working} ${working === 1 ? 'agente trabajando' : 'agentes trabajando'}` : ''
+  const needsText = needs ? `${needs} te ${needs === 1 ? 'necesita' : 'necesitan'}` : ''
+
+  return (
+    <div className="app">
+      {sidebarOpen && <Sidebar />}
+      <div className="main">
+        <header className="top" data-tauri-drag-region>
+          {!sidebarOpen && <>
+            <button className="at-icon-btn" onClick={() => actions.toggleSidebar(true)} aria-label="Mostrar barra lateral" title="Mostrar barra lateral (⌘B)"><PanelLeftOpen size={16} strokeWidth={1.5} /></button>
+            <Mark size={18} />
+          </>}
+          <div className="chips" data-tauri-drag-region role="toolbar" aria-label="Agentes: un clic abre una sesión nueva">
+            {profiles.map(p => (
+              <AgentChip key={p.name} name={displayName(p.name, p.display_name)} orb={orbOf(p.name)} status={agentStatus(p.name)}
+                count={panes.filter(x => x.profile === p.name).length}
+                title={`${displayName(p.name, p.display_name)} — ${shortRole(p.description)}\nClic: nueva sesión`} onClick={() => actions.openNew(p.name)} />
+            ))}
+          </div>
+          <div className="top-actions">
+            <div className="theme-toggle" role="group" aria-label="Tema">
+              <button className={theme === 'light' ? 'is-on' : ''} aria-label="Tema claro" aria-pressed={theme === 'light'} onClick={() => actions.setTheme('light')}><Sun size={16} strokeWidth={1.5} /></button>
+              <button className={theme === 'dark' ? 'is-on' : ''} aria-label="Tema oscuro" aria-pressed={theme === 'dark'} onClick={() => actions.setTheme('dark')}><Moon size={16} strokeWidth={1.5} /></button>
+            </div>
+            <button className={`inbox-toggle${inboxOpen ? ' is-on' : ''}`} onClick={() => actions.toggleInbox()} aria-pressed={inboxOpen}
+              aria-label={`${inboxOpen ? 'Ocultar' : 'Mostrar'} bandeja${needs ? `, ${needsText}` : ''}`} title={`${inboxOpen ? 'Ocultar' : 'Mostrar'} bandeja (⌘I)`}>
+              <Inbox size={16} strokeWidth={1.5} />
+              {needs > 0 ? <span className="count-fuego">{needs}</span> : unread > 0 ? <span className="count-neutral">{unread}</span> : null}
+            </button>
+            <Button variant="primary" shortcut={['⌘', 'N']} onClick={() => actions.openLauncher()} disabled={conn !== 'open'}>Nueva sesión</Button>
+          </div>
+        </header>
+
+        <div className="body">
+          {keys.length === 0 ? (
+            <div className="home">
+              <Greeting text={`${greeting()}${userName ? `, ${userName}` : ''}.`} summary={workingText || needsText
+                ? <>{workingText}{workingText && needsText ? ' · ' : ''}{needsText && <b>{needsText}</b>}</>
+                : <>Pulsa ⌘N o elige un agente arriba para empezar.</>} />
+            </div>
+          ) : (
+            <main className="grid" style={{ gridTemplateColumns: `repeat(${cols(keys.length)}, minmax(0, 1fr))` }}>
+              {keys.map((k, i) => <PaneView key={k} paneKey={k} index={i} />)}
+            </main>
+          )}
+          {viewerOpen && <Viewer />}
+          {inboxOpen && <InboxRail />}
+        </div>
+      </div>
+      {launcher && <Launcher />}
+      {switcher && <Switcher />}
+      {conn !== 'open' && (
+        <div className={`banner${conn === 'error' ? ' is-error' : ''}`} role="status">
+          {conn === 'error' ? `Se perdió la conexión con Hermes: ${connError ?? 'error desconocido'}. Reconectando…` : 'Conectando con Hermes…'}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function greeting() {
+  const h = new Date().getHours()
+  return h < 6 ? 'Buenas noches' : h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches'
+}
