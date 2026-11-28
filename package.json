@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Interfaz de escritorio propia para Hermes: todos tus agentes, a la vista.",
+  "description": "All your Hermes agents in one window. Desktop app for Hermes Agent.",
   "scripts": {
     "dev": "concurrently -k -n bridge,ui -c yellow,cyan \"tsx watch server/bridge.ts\" \"vite\"",
     "build": "tsc --noEmit -p . && vite build",

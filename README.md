@@ -5,60 +5,63 @@
   </picture>
 </p>
 
-<p align="center"><b>Todo tu equipo de agentes de Hermes, en una sola ventana.</b></p>
+<p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
+
+<p align="center"><b>Your whole team of Hermes agents, in one window.</b></p>
 
 <p align="center">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-13%2B-121211?style=flat-square&logo=apple&logoColor=ecebe7&labelColor=1a1a18">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-121211?style=flat-square&logo=tauri&logoColor=ecebe7&labelColor=1a1a18">
   <img alt="Hermes Agent" src="https://img.shields.io/badge/Hermes%20Agent-v0.23%2B-121211?style=flat-square&labelColor=1a1a18">
-  <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-ff7a1a?style=flat-square&labelColor=1a1a18">
-  <img alt="Estado: beta" src="https://img.shields.io/badge/estado-beta-6fa0f2?style=flat-square&labelColor=1a1a18">
+  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-ff7a1a?style=flat-square&labelColor=1a1a18">
+  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-6fa0f2?style=flat-square&labelColor=1a1a18">
 </p>
 
 <p align="center">
-  <img src="docs/assets/banner.png" alt="Atalaya: la torre sobre el mar, con los agentes flotando alrededor y un fuego en lo alto" width="100%">
+  <img src="docs/assets/banner.png" alt="Atalaya: the tower above the sea, with the agents floating around it and a fire at the top" width="100%">
 </p>
 
-Atalaya es una interfaz de escritorio sencilla para [Hermes Agent](https://github.com/NousResearch/hermes-agent). Está hecha para quien trabaja con **varios agentes a la vez**: abres una sesión con cualquiera en un segundo, tienes varias a la vista y solo te enteras cuando alguno te necesita.
+Atalaya is a simple desktop interface for [Hermes Agent](https://github.com/NousResearch/hermes-agent). It is built for people who work with **several agents at once**: open a session with any of them in a second, keep several in view, and only hear about it when one needs you.
 
-Una atalaya es la torre de la costa desde la que se vigila todo el horizonte. Cuando algo necesita atención, se enciende un fuego en lo alto. Atalaya funciona igual: **calma en la torre, un solo fuego cuando importa**.
+*Atalaya* is Spanish for "watchtower": the coastal tower that keeps watch over the whole horizon. When something needs attention, a fire is lit at the top. Atalaya works the same way: **calm in the tower, a single fire when it matters**.
 
 <p align="center">
-  <img src="docs/assets/app.png" alt="Atalaya con un equipo de ejemplo: conversaciones de todos los agentes a la izquierda, chips de agentes arriba y dos paneles en paralelo. Teo pide aprobación para un comando mientras Nora revisa una factura." width="100%">
-  <br><sub>Atalaya con un equipo de ejemplo.</sub>
+  <img src="docs/assets/app.png" alt="Atalaya with a sample team: every agent's conversations on the left, agent chips at the top and two panels side by side. Teo asks for approval to run a command while Nora reviews an invoice." width="100%">
+  <br><sub>Atalaya with a sample team.</sub>
 </p>
 
-## Por qué
+## Why
 
-Hermes te da un equipo: agentes especializados en finanzas, ingeniería, ventas o como asistente. Pero los clientes de chat están pensados para hablar con uno cada vez, y ahí aparecen tres huecos:
+Hermes gives you a team: agents that specialize in finance, engineering, sales or personal assistance. But chat clients are built to talk to one agent at a time, and that leaves three gaps:
 
-| | El hueco | En Atalaya |
+| | The gap | In Atalaya |
 |---|---|---|
-| 1 | **Cambiar de agente es cambiar de pantalla.** Sales de la conversación en la que estabas y pierdes el hilo. | ⌘N, el nombre y ↵. La sesión se abre en un panel al lado. Nada se cierra. |
-| 2 | **No ves quién te espera.** Un agente pide aprobación y otro termina, pero no te enteras hasta que entras. | Cada conversación muestra su estado. Un fuego naranja marca a quien te necesita. |
-| 3 | **Las conversaciones, repartidas.** Cada agente guarda las suyas y tienes que recordar con quién hablaste. | Una sola lista con las conversaciones de todos los agentes, ordenada por actividad. |
+| 1 | **Switching agents means switching screens.** You leave the conversation you were in and lose the thread. | ⌘N, the name and ↵. The session opens in a panel alongside. Nothing closes. |
+| 2 | **You can't see who is waiting on you.** One agent asks for approval and another finishes, but you don't find out until you go in. | Every conversation shows its state. An orange fire marks whoever needs you. |
+| 3 | **Conversations are scattered.** Each agent keeps its own, and you have to remember who you talked to. | One list with every agent's conversations, sorted by activity. |
 
-## Así de sencillo
+## That simple
 
-1. **Abre.** Pulsa <kbd>⌘</kbd> <kbd>N</kbd> y escribe las primeras letras del agente. La sesión se abre al lado de las demás.
-2. **Mira.** Todas las conversaciones, de todos los agentes, con su estado: **Trabajando**, **Te necesita**, **Respuesta nueva** o **Lista**.
-3. **Responde.** Cuando un agente pide aprobación o te hace una pregunta, se enciende el fuego. Respondes desde ahí y vuelves a lo tuyo.
+1. **Open.** Press <kbd>⌘</kbd> <kbd>N</kbd> and type the first letters of the agent. The session opens next to the others.
+2. **Look.** Every conversation from every agent, with its state: **Working**, **Needs you**, **New reply** or **Ready**.
+3. **Reply.** When an agent asks for approval or has a question, the fire lights up. Answer from there and get back to your work.
 
-## Qué incluye
+## What's included
 
-- **Paneles en paralelo.** Hasta seis conversaciones a la vez, cada una con su agente, con las respuestas en directo y las herramientas plegadas en una línea.
-- **Lista única de conversaciones** con filtros (Todas, Activas, Sin leer). Al abrir una, Hermes la marca como leída.
-- **Bandeja.** Aprobaciones y preguntas de cualquier agente, respuestas sin leer, lo que está trabajando y las tareas programadas de todos los perfiles.
-- **Visor de archivos.** Lo que generan tus agentes se abre al lado: PDF, imágenes, vídeo, HTML aislado, markdown, CSV como tabla y código.
-- **Adjuntos.** Arrastra archivos a la ventana, pégalos o usa el clip. Las imágenes llegan al modelo y el resto se copia a la sesión.
-- **Modelo por sesión.** Cambia el modelo de una conversación sin tocar el que el agente tiene por defecto.
-- **App nativa.** Notificaciones de macOS, contador en el Dock, una sola instancia y modo oscuro y claro.
+- **Side-by-side panels.** Up to six conversations at once, each with its own agent, with live replies and tool calls folded into a single line.
+- **One conversation list** with filters (All, Active, Unread). Opening a conversation marks it as read in Hermes.
+- **Inbox.** Approvals and questions from any agent, unread replies, what's running and the scheduled tasks of every profile.
+- **File viewer.** What your agents produce opens alongside: PDF, images, video, sandboxed HTML, markdown, CSV as a table, and code.
+- **Attachments.** Drag files into the window, paste them or use the paperclip. Images reach the model and everything else is copied to the session.
+- **Per-session model.** Change a conversation's model without touching the agent's default.
+- **Native app.** macOS notifications, a Dock badge, a single instance, and dark and light modes.
+- **English and Spanish.** The interface follows your system language, and you can set it in the config.
 
-## Instalar
+## Install
 
-Atalaya está en beta y de momento se compila desde el código.
+Atalaya is in beta and, for now, you build it from source.
 
-**Requisitos:** macOS 13 o posterior, [Node](https://nodejs.org) 20+, [Rust](https://rustup.rs), [Deno](https://deno.com) y las Command Line Tools de Xcode. Y un Hermes Agent v0.23 o posterior en un servidor al que llegues por SSH con clave.
+**Requirements:** macOS 13 or later, [Node](https://nodejs.org) 20+, [Rust](https://rustup.rs), [Deno](https://deno.com) and the Xcode Command Line Tools. Plus Hermes Agent v0.23 or later on a server you can reach over SSH with a key.
 
 ```bash
 git clone https://github.com/lucastomic/atalaya.git
@@ -67,127 +70,128 @@ npm install
 npm run app        # → src-tauri/target/release/bundle/macos/Atalaya.app
 ```
 
-Copia `Atalaya.app` a tu carpeta de Aplicaciones.
+Copy `Atalaya.app` to your Applications folder.
 
-### Configurar
+### Configure
 
-Crea `~/.config/atalaya/config.json`:
+Create `~/.config/atalaya/config.json`:
 
 ```json
 {
-  "sshHost": "mi-servidor",
+  "sshHost": "my-server",
   "name": "Ana"
 }
 ```
 
-| Campo | Para qué | Por defecto |
+| Field | What it does | Default |
 |---|---|---|
-| `sshHost` | Host o alias de `~/.ssh/config` donde corre Hermes. La clave no debe pedir contraseña (o tiene que estar en el agente SSH). | `hermes` |
-| `hermesBin` | Ruta del ejecutable de Hermes en el servidor. | `$HOME/.local/bin/hermes` |
-| `name` | Tu nombre para el saludo de la pantalla de inicio. | sin nombre |
+| `sshHost` | Host or `~/.ssh/config` alias where Hermes runs. The key must not ask for a passphrase (or must be loaded in the SSH agent). | `hermes` |
+| `hermesBin` | Path to the Hermes executable on the server. | `$HOME/.local/bin/hermes` |
+| `name` | Your name, for the greeting on the home screen. | no name |
+| `language` | Interface language: `"en"` or `"es"`. | system language |
 
-Las variables `ATALAYA_SSH_HOST`, `ATALAYA_HERMES_BIN` y `ATALAYA_NAME` mandan sobre el archivo.
+The `ATALAYA_SSH_HOST`, `ATALAYA_HERMES_BIN`, `ATALAYA_NAME` and `ATALAYA_LANG` environment variables override the file.
 
-### Desarrollo
+### Development
 
 ```bash
-npm run dev        # puente + interfaz con recarga en http://127.0.0.1:5173
-npm run build && npm start   # versión compilada en http://127.0.0.1:4317
+npm run dev        # bridge + UI with hot reload at http://127.0.0.1:5173
+npm run build && npm start   # production build at http://127.0.0.1:4317
 ```
 
-## Cómo funciona
+## How it works
 
-Atalaya no sustituye a Hermes: es otra ventana al mismo gateway. Telegram, Slack y el cron siguen funcionando igual.
+Atalaya doesn't replace Hermes. It is another window onto the same gateway. Telegram, Slack and cron keep working as before.
 
 ```mermaid
 flowchart LR
-  A["Atalaya<br/><sub>Tauri · ventana nativa</sub>"] --> B["Puente local<br/><sub>127.0.0.1:4319</sub>"]
-  B -- "1 túnel SSH fijo" --> C["Gateway de Hermes<br/><sub>127.0.0.1:9120 en tu servidor</sub>"]
-  B -. "1 canal de tickets" .-> C
-  C --> D["Tus agentes<br/><sub>todos los perfiles</sub>"]
+  A["Atalaya<br/><sub>Tauri · native window</sub>"] --> B["Local bridge<br/><sub>127.0.0.1:4319</sub>"]
+  B -- "1 persistent SSH tunnel" --> C["Hermes gateway<br/><sub>127.0.0.1:9120 on your server</sub>"]
+  B -. "1 ticket channel" .-> C
+  C --> D["Your agents<br/><sub>every profile</sub>"]
 ```
 
-- **Un solo socket para todos los perfiles.** El puente pide un ticket `interactive` y abre un único WebSocket con el gateway. Cada llamada lleva su `profile`.
-- **Un túnel y un canal fijos.** Sin una conexión SSH nueva por cada petición.
-- **Seguro por defecto.** El puente solo escucha en tu Mac, rechaza cualquier otro origen y nunca registra tickets. Los HTML que generan los agentes se abren aislados.
+- **One socket for every profile.** The bridge requests an `interactive` ticket and opens a single WebSocket to the gateway. Each call carries its `profile`.
+- **One persistent tunnel and channel.** No new SSH connection per request.
+- **Secure by default.** The bridge only listens on your Mac, rejects any other origin and never logs tickets. HTML produced by agents opens sandboxed.
 
-| Pieza | Dónde |
+| Part | Where |
 |---|---|
-| Puente: túnel, tickets, WebSocket y rutas HTTP | `server/bridge.ts` |
-| Cliente JSON-RPC, estado y eventos | `src/lib/gateway.ts`, `src/lib/store.ts` |
-| Interfaz | `src/components/`, `src/ui/ds.tsx` |
-| App nativa (lanza el puente como *sidecar*) | `src-tauri/` |
+| Bridge: tunnel, tickets, WebSocket and HTTP routes | `server/bridge.ts` |
+| JSON-RPC client, state and events | `src/lib/gateway.ts`, `src/lib/store.ts` |
+| Interface | `src/components/`, `src/ui/ds.tsx` |
+| Native app (launches the bridge as a *sidecar*) | `src-tauri/` |
 
 <details>
-<summary><b>Protocolo de Hermes que usa Atalaya</b> (v0.23)</summary>
+<summary><b>Hermes protocol used by Atalaya</b> (v0.23)</summary>
 
-| Qué | Método |
+| What | Method |
 |---|---|
-| Perfiles | `profiles.list` |
-| Conversaciones | HTTP `GET /api/profiles/sessions/sidebar?recents_profile=<p>` con un ticket `native-http` de ese perfil. Trae `unread`, `is_active`, `last_active` y `runtime_revision` |
-| Quién está trabajando | `session.list {profile}` (sesiones vivas, campo `running`) |
-| Marcar leída | HTTP `PATCH /api/sessions/<id>` `{unread, profile, request_id, expected_revision}` |
-| Nueva sesión | `session.create {profile, source:'gui', request_id, client}` |
-| Abrir sesión | `session.resume {session_id, profile, display_projection:true}` |
-| Enviar | `prompt.submit {session_id, profile, text, input_id, attachments?}` |
-| Adjuntar imagen | HTTP `POST /api/chat/image-upload` → `path`, que viaja en `attachments: [{path, mime}]` |
-| Adjuntar archivo | `file.attach {session_id, profile, data_url, name}` → referencia `@file:` en el texto |
-| Cambiar modelo | `session.mutate {operation:'model', payload:{model, provider}, expected_revision, expected_generation}` |
-| Modelos | `model.options {profile}` |
-| Tareas programadas | `cron.manage {profile, action:'list'}` |
-| Archivos | HTTP `GET /api/files/download?path=` |
-| Directo | eventos `message.start`, `message.delta`, `tool.start`, `tool.complete`, `message.complete`… |
-| Te necesita | peticiones del servidor `approval`, `clarify`, `sudo` y `secret` |
+| Profiles | `profiles.list` |
+| Conversations | HTTP `GET /api/profiles/sessions/sidebar?recents_profile=<p>` with a `native-http` ticket for that profile. Returns `unread`, `is_active`, `last_active` and `runtime_revision` |
+| Who is working | `session.list {profile}` (live sessions, `running` field) |
+| Mark as read | HTTP `PATCH /api/sessions/<id>` `{unread, profile, request_id, expected_revision}` |
+| New session | `session.create {profile, source:'gui', request_id, client}` |
+| Open session | `session.resume {session_id, profile, display_projection:true}` |
+| Send | `prompt.submit {session_id, profile, text, input_id, attachments?}` |
+| Attach image | HTTP `POST /api/chat/image-upload` → `path`, sent in `attachments: [{path, mime}]` |
+| Attach file | `file.attach {session_id, profile, data_url, name}` → `@file:` reference in the text |
+| Change model | `session.mutate {operation:'model', payload:{model, provider}, expected_revision, expected_generation}` |
+| Models | `model.options {profile}` |
+| Scheduled tasks | `cron.manage {profile, action:'list'}` |
+| Files | HTTP `GET /api/files/download?path=` |
+| Live | events `message.start`, `message.delta`, `tool.start`, `tool.complete`, `message.complete`… |
+| Needs you | server requests `approval`, `clarify`, `sudo` and `secret` |
 
 </details>
 
-## Atajos
+## Shortcuts
 
 | | |
 |---|---|
-| <kbd>⌘</kbd> <kbd>N</kbd> | Nueva sesión con cualquier agente (<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>N</kbd> sustituye el panel activo) |
-| <kbd>⌘</kbd> <kbd>K</kbd> | Buscar entre todas las conversaciones |
-| <kbd>⌘</kbd> <kbd>1</kbd>…<kbd>6</kbd> | Saltar entre paneles |
-| <kbd>⌘</kbd> <kbd>.</kbd> | Interrumpir al agente |
-| <kbd>⌘</kbd> <kbd>W</kbd> | Cerrar el panel |
-| <kbd>⌘</kbd> <kbd>B</kbd> / <kbd>⌘</kbd> <kbd>I</kbd> | Mostrar u ocultar las conversaciones o la bandeja |
-| <kbd>↵</kbd> / <kbd>⇧</kbd> <kbd>↵</kbd> | Enviar / salto de línea |
+| <kbd>⌘</kbd> <kbd>N</kbd> | New session with any agent (<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>N</kbd> replaces the active panel) |
+| <kbd>⌘</kbd> <kbd>K</kbd> | Search all conversations |
+| <kbd>⌘</kbd> <kbd>1</kbd>…<kbd>6</kbd> | Jump between panels |
+| <kbd>⌘</kbd> <kbd>.</kbd> | Interrupt the agent |
+| <kbd>⌘</kbd> <kbd>W</kbd> | Close the panel |
+| <kbd>⌘</kbd> <kbd>B</kbd> / <kbd>⌘</kbd> <kbd>I</kbd> | Show or hide the conversations or the inbox |
+| <kbd>↵</kbd> / <kbd>⇧</kbd> <kbd>↵</kbd> | Send / new line |
 
-## Diseño
+## Design
 
-Atalaya tiene su propio sistema de diseño en [`docs/design-system`](docs/design-system/README.md). Cinco principios:
+Atalaya has its own design system in [`docs/design-system`](docs/design-system/README.md). Five principles:
 
-1. **El naranja es una señal, no una decoración.** `fuego` significa "un agente te necesita" y nada más.
-2. **Todo a la vista, nada a gritos.** Base neutra para que cada agente y su estado se lean de un vistazo.
-3. **Bordes finos, no sombras.** Solo flota lo que de verdad flota.
-4. **El teclado primero.** Cada acción frecuente tiene su atajo, visible donde está la acción.
-5. **Rápida y quieta.** El movimiento solo indica estado.
+1. **Orange is a signal, not decoration.** `fuego` means "an agent needs you" and nothing else.
+2. **Everything in view, nothing shouting.** A neutral base so each agent and its state read at a glance.
+3. **Thin borders, not shadows.** Only what really floats gets to float.
+4. **Keyboard first.** Every frequent action has a shortcut, shown where the action lives.
+5. **Fast and still.** Motion only signals state.
 
-| | Token | Uso |
+| | Token | Use |
 |---|---|---|
-| <img src="https://img.shields.io/badge/-%20%20%20%20-121211?style=flat-square" alt=""> | `surface` `#121211` | Fondo de la ventana y de los paneles |
-| <img src="https://img.shields.io/badge/-%20%20%20%20-ecebe7?style=flat-square" alt=""> | `ink` `#ecebe7` | Texto y botón principal |
-| <img src="https://img.shields.io/badge/-%20%20%20%20-ff7a1a?style=flat-square" alt=""> | `fuego` `#ff7a1a` | Solo "Te necesita" |
-| <img src="https://img.shields.io/badge/-%20%20%20%20-6fa0f2?style=flat-square" alt=""> | `vigia` `#6fa0f2` | "Trabajando", foco y enlaces |
-| <img src="https://img.shields.io/badge/-%20%20%20%20-7fbf8a?style=flat-square" alt=""> | `listo` `#7fbf8a` | Resultados correctos |
+| <img src="https://img.shields.io/badge/-%20%20%20%20-121211?style=flat-square" alt=""> | `surface` `#121211` | Window and panel background |
+| <img src="https://img.shields.io/badge/-%20%20%20%20-ecebe7?style=flat-square" alt=""> | `ink` `#ecebe7` | Text and primary button |
+| <img src="https://img.shields.io/badge/-%20%20%20%20-ff7a1a?style=flat-square" alt=""> | `fuego` `#ff7a1a` | "Needs you" only |
+| <img src="https://img.shields.io/badge/-%20%20%20%20-6fa0f2?style=flat-square" alt=""> | `vigia` `#6fa0f2` | "Working", focus and links |
+| <img src="https://img.shields.io/badge/-%20%20%20%20-7fbf8a?style=flat-square" alt=""> | `listo` `#7fbf8a` | Successful results |
 
-Tipografía: **Geist** para la interfaz, **Geist Mono** para código y atajos, e **Instrument Serif** solo para el saludo. Iconos de [Lucide](https://lucide.dev). Los logos están en [`public/logos`](public/logos) y la landing en [`docs/landing`](docs/landing/index.html).
+Type: **Geist** for the interface, **Geist Mono** for code and shortcuts, and **Instrument Serif** only for the greeting. Icons from [Lucide](https://lucide.dev). The logos live in [`public/logos`](public/logos) and the landing page in [`docs/landing`](docs/landing/index.html).
 
-## Hoja de ruta
+## Roadmap
 
-- [ ] Pantalla de primera conexión, sin editar archivos.
-- [ ] Modo local: Hermes en el mismo Mac, sin túnel SSH.
-- [ ] Comprobar la versión de Hermes al conectar.
-- [ ] Previsualizar documentos de Office.
-- [ ] Crear y editar tareas programadas desde la bandeja.
-- [ ] App firmada y notarizada, para Intel y Apple Silicon, con actualizaciones automáticas.
+- [ ] First-run connection screen, no file editing.
+- [ ] Local mode: Hermes on the same Mac, no SSH tunnel.
+- [ ] Check the Hermes version on connect.
+- [ ] Preview Office documents.
+- [ ] Create and edit scheduled tasks from the inbox.
+- [ ] Signed and notarized app for Intel and Apple Silicon, with automatic updates.
 
-## Contribuir
+## Contributing
 
-Las propuestas y los *pull requests* son bienvenidos. Lee [CONTRIBUTING.md](CONTRIBUTING.md) antes de empezar.
+Ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you start.
 
-## Licencia
+## License
 
 [MIT](LICENSE).
 
-Atalaya es un proyecto independiente. No está afiliado a Nous Research ni a Hermes Agent.
+Atalaya is an independent project. It is not affiliated with Nous Research or Hermes Agent.

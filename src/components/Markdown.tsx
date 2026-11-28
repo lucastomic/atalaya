@@ -3,8 +3,9 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { fileName, fileUrl, looksLikeFile } from '../lib/files'
 import { actions } from '../lib/store'
+import { t } from '../lib/i18n'
 
-/** Memoizado: durante el streaming solo se re-renderiza el último mensaje. */
+/** Memoized: while streaming only the last message re-renders. */
 export const Markdown = memo(function Markdown({ text, profile }: { text: string; profile?: string }) {
   const components = {
     a: (props: React.AnchorHTMLAttributes<HTMLAnchorElement>) => {
@@ -18,9 +19,9 @@ export const Markdown = memo(function Markdown({ text, profile }: { text: string
       return <img {...props} className="inline-img" />
     },
     code: ({ className, children }: { className?: string; children?: React.ReactNode }) => {
-      const t = typeof children === 'string' ? children : Array.isArray(children) && children.every(c => typeof c === 'string') ? children.join('') : null
-      if (!className && t && !t.includes('\n') && looksLikeFile(t)) {
-        return <button className="file-link" title="Abrir en el visor" onClick={() => actions.openFile(t.trim(), profile)}><code>{fileName(t)}</code></button>
+      const s = typeof children === 'string' ? children : Array.isArray(children) && children.every(c => typeof c === 'string') ? children.join('') : null
+      if (!className && s && !s.includes('\n') && looksLikeFile(s)) {
+        return <button className="file-link" title={t('viewer.openInViewer')} onClick={() => actions.openFile(s.trim(), profile)}><code>{fileName(s)}</code></button>
       }
       return <code className={className}>{children}</code>
     }

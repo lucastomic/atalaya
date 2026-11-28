@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Arranca el puente de Atalaya (si no está ya corriendo) y abre la app en una ventana propia de Chrome.
+# Starts the Atalaya bridge (if not already running) and opens the app in its own Chrome window.
 set -e
 DIR="${0:A:h:h}"
 PORT="${ATALAYA_BRIDGE_PORT:-4317}"

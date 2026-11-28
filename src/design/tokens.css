@@ -1,38 +1,38 @@
 /* Atalaya — generated from tokens.json */
 :root, [data-theme="dark"] {
-  --surface: #121211; /* Fondo de la ventana y de los paneles de chat. */
-  --surface-raised: #1a1a18; /* Tarjetas, menús, paleta de comandos, caja de escritura. */
-  --surface-sunken: #0c0c0b; /* Barras laterales, bloques de código, herramientas plegadas. */
-  --line: #2a2926; /* Hairline de 1px entre paneles, filas y secciones. Decorativo: nunca es el único borde de un control. */
-  --line-strong: #45433e; /* Separador con más presencia: borde del panel activo en reposo, divisores de la rejilla. */
-  --line-control: #6e6b64; /* Borde de controles (inputs, casillas, chips sin relleno). ≥3:1 sobre surface, surface-raised y surface-sunken en ambos temas. */
-  --ink: #ecebe7; /* Texto principal sobre surface, surface-raised y surface-sunken. También relleno del botón primario y del logo. */
-  --ink-muted: #a09d96; /* Texto secundario, metadatos, horas, atajos; sobre las tres superficies (≥5:1). */
-  --on-ink: #121211; /* Texto e iconos sobre un relleno ink (botón primario). */
-  --fuego: #ff7a1a; /* EL color de la marca y la única señal de “te necesita”: el punto del logo, el estado needs, el contador de la bandeja. Nunca decorativo, nunca en botones ni enlaces. */
-  --fuego-ink: #ff8f40; /* Texto en naranja (“Te necesita”) sobre las superficies o fuego-soft. */
-  --fuego-soft: #3a1c0a; /* Fondo tenue de una fila o aviso que espera respuesta, detrás de fuego-ink. */
-  --on-fuego: #121211; /* Número del contador sobre un relleno fuego. Nunca blanco (no llega a 4.5:1). */
-  --vigia: #6fa0f2; /* Estado “trabajando”, anillo de foco y enlaces. Azul frente a naranja: se distinguen sin depender del matiz. */
-  --vigia-soft: #15233b; /* Fondo tenue detrás de texto vigia (selección, fila activa). */
-  --listo: #7fbf8a; /* Texto o marca de “lista/terminada” y aprobaciones concedidas; sobre las tres superficies. */
-  --peligro: #f97066; /* Errores de conexión e interrupciones. Siempre con palabra o icono, nunca solo color. */
-  --focus: var(--vigia); /* Color del anillo de foco de teclado (alias de vigia). */
-  --orb-1: #4cc59c; /* Orbe del agente 1 (por orden en la lista de perfiles). Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-2: #8b8bf0; /* Orbe del agente 2 (por orden en la lista de perfiles). Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-3: #e46bb1; /* Orbe del agente 3 (por orden en la lista de perfiles). Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-4: #78a9d1; /* Orbe del agente 4 (por orden en la lista de perfiles). Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-5: #a9b84a; /* Orbe del agente 5. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-6: #b383e6; /* Orbe del agente 6. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-7: #4fc0d4; /* Orbe del agente 7. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-8: #ec7a88; /* Orbe del agente 8. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-9: #6cbb6c; /* Orbe del agente 9. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-10: #98a3b3; /* Orbe del agente 10. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-11: #d887ad; /* Orbe del agente 11. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --orb-12: #9aa2ee; /* Orbe del agente 12. Solo como orbe o punto junto al nombre del agente; nunca como fondo ni para texto. */
-  --shadow-pop: 0 12px 32px -6px #000000cc; /* Paleta de comandos (⌘K, ⌘N), menús y notificaciones. Nada más. */
-  --focus-ring: 0 0 0 2px #121211, 0 0 0 4px #6fa0f2; /* Foco de teclado: 2px del color de fondo y 2px de vigia sólido (≥3:1 en todas las superficies). */
-  --fuego-glow: 0 0 0 3px #ff7a1a40; /* Halo del punto fuego cuando un agente te necesita. */
+  --surface: #121211; /* Window and chat panel background. */
+  --surface-raised: #1a1a18; /* Cards, menus, command palette, composer. */
+  --surface-sunken: #0c0c0b; /* Sidebars, code blocks, collapsed tools. */
+  --line: #2a2926; /* 1px hairline between panels, rows and sections. Decorative: never a control's only border. */
+  --line-strong: #45433e; /* Stronger separator: idle active-panel border, grid dividers. */
+  --line-control: #6e6b64; /* Control borders (inputs, checkboxes, unfilled chips). ≥3:1 on surface, surface-raised and surface-sunken in both themes. */
+  --ink: #ecebe7; /* Primary text on surface, surface-raised and surface-sunken. Also the fill of the primary button and the logo. */
+  --ink-muted: #a09d96; /* Secondary text, metadata, times, shortcuts; on all three surfaces (≥5:1). */
+  --on-ink: #121211; /* Text and icons on an ink fill (primary button). */
+  --fuego: #ff7a1a; /* THE brand color and the only “needs you” signal: the logo dot, the needs status, the inbox counter. Never decorative, never on buttons or links. */
+  --fuego-ink: #ff8f40; /* Orange text (“Needs you”) on the surfaces or fuego-soft. */
+  --fuego-soft: #3a1c0a; /* Faint background of a row or notice awaiting a reply, behind fuego-ink. */
+  --on-fuego: #121211; /* Counter number on a fuego fill. Never white (it doesn't reach 4.5:1). */
+  --vigia: #6fa0f2; /* “Working” status, focus ring and links. Blue vs orange: distinguishable without relying on hue. */
+  --vigia-soft: #15233b; /* Faint background behind vigia text (selection, active row). */
+  --listo: #7fbf8a; /* Text or mark for “ready/done” and granted approvals; on all three surfaces. */
+  --peligro: #f97066; /* Connection errors and interruptions. Always with a word or icon, never color alone. */
+  --focus: var(--vigia); /* Keyboard focus ring color (alias of vigia). */
+  --orb-1: #4cc59c; /* Orb for agent 1 (by order in the profile list). Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-2: #8b8bf0; /* Orb for agent 2 (by order in the profile list). Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-3: #e46bb1; /* Orb for agent 3 (by order in the profile list). Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-4: #78a9d1; /* Orb for agent 4 (by order in the profile list). Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-5: #a9b84a; /* Orb for agent 5. Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-6: #b383e6; /* Orb for agent 6. Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-7: #4fc0d4; /* Orb for agent 7. Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-8: #ec7a88; /* Orb for agent 8. Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-9: #6cbb6c; /* Orb for agent 9. Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-10: #98a3b3; /* Orb for agent 10. Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-11: #d887ad; /* Orb for agent 11. Only as an orb or dot next to the agent's name; never as background or text. */
+  --orb-12: #9aa2ee; /* Orb for agent 12. Only as an orb or dot next to the agent's name; never as background or text. */
+  --shadow-pop: 0 12px 32px -6px #000000cc; /* Command palette (⌘K, ⌘N), menus and notifications. Nothing else. */
+  --focus-ring: 0 0 0 2px #121211, 0 0 0 4px #6fa0f2; /* Keyboard focus: 2px of background color and 2px of solid vigia (≥3:1 on all surfaces). */
+  --fuego-glow: 0 0 0 3px #ff7a1a40; /* Glow of the fuego dot when an agent needs you. */
 }
 [data-theme="light"] {
   --surface: #f6f5f2;
@@ -70,29 +70,29 @@
   --fuego-glow: 0 0 0 3px #e8590c33;
 }
 :root {
-  --space-1: 4px; /* Entre orbe y nombre, icono y etiqueta. */
-  --space-2: 8px; /* Relleno interno de chips y botones pequeños. */
-  --space-3: 12px; /* Relleno de filas en listas; separación entre mensajes. */
-  --space-4: 16px; /* Relleno de paneles y tarjetas. */
-  --space-6: 24px; /* Entre secciones de una vista. */
-  --space-8: 32px; /* Márgenes de la pantalla de inicio. */
-  --radius-sm: 4px; /* Kbd, etiquetas, casillas. */
-  --radius-md: 6px; /* Botones, chips, inputs, filas seleccionadas. */
-  --radius-lg: 10px; /* Paneles de chat, tarjetas, paleta de comandos. */
-  --radius-full: 9999px; /* Orbes, puntos de estado, contador. */
-  --border-hairline: 1px; /* Todos los bordes y divisores. */
-  --border-focus: 2px; /* Grosor del anillo de foco. */
+  --space-1: 4px; /* Between orb and name, icon and label. */
+  --space-2: 8px; /* Inner padding of chips and small buttons. */
+  --space-3: 12px; /* List row padding; spacing between messages. */
+  --space-4: 16px; /* Panel and card padding. */
+  --space-6: 24px; /* Between sections of a view. */
+  --space-8: 32px; /* Home screen margins. */
+  --radius-sm: 4px; /* Kbd, tags, checkboxes. */
+  --radius-md: 6px; /* Buttons, chips, inputs, selected rows. */
+  --radius-lg: 10px; /* Chat panels, cards, command palette. */
+  --radius-full: 9999px; /* Orbs, status dots, counter. */
+  --border-hairline: 1px; /* All borders and dividers. */
+  --border-focus: 2px; /* Focus ring thickness. */
   --font-sans: Geist, system-ui, -apple-system, "Helvetica Neue", sans-serif;
   --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --text-greeting: 400 40px/44px var(--font-serif); /* Solo el saludo de la pantalla de inicio. Nada más va en serif. */
-  --text-title: 600 20px/28px var(--font-sans); /* Título de vista (Bandeja, Ajustes). Uno por pantalla. */
-  --text-heading: 600 14px/20px var(--font-sans); /* Cabecera de panel, título de conversación. */
-  --text-body: 400 14px/21px var(--font-sans); /* Mensajes del chat y casi todo el texto. */
-  --text-small: 400 13px/18px var(--font-sans); /* Fragmentos en la lista de conversaciones, avisos. */
-  --text-label: 500 11px/14px var(--font-sans); /* Etiquetas de sección y de estado, en mayúsculas. Nunca para frases. */
-  --text-code: 400 12.5px/19px var(--font-mono); /* Bloques de código, salidas de herramientas, rutas. */
-  --text-kbd: 500 11px/16px var(--font-mono); /* Atajos de teclado dentro de Kbd. */
+  --text-greeting: 400 40px/44px var(--font-serif); /* Only the home screen greeting. Nothing else is serif. */
+  --text-title: 600 20px/28px var(--font-sans); /* View title (Inbox, Settings). One per screen. */
+  --text-heading: 600 14px/20px var(--font-sans); /* Panel header, conversation title. */
+  --text-body: 400 14px/21px var(--font-sans); /* Chat messages and almost all text. */
+  --text-small: 400 13px/18px var(--font-sans); /* Snippets in the conversation list, notices. */
+  --text-label: 500 11px/14px var(--font-sans); /* Section and status labels, uppercase. Never for sentences. */
+  --text-code: 400 12.5px/19px var(--font-mono); /* Code blocks, tool output, paths. */
+  --text-kbd: 500 11px/16px var(--font-mono); /* Keyboard shortcuts inside Kbd. */
 }
 .greeting {
   font-family: var(--font-serif);

@@ -1,6 +1,6 @@
 import type { OrbIndex } from '../ui/ds'
 
-/** Orbes del sistema de diseño (orb-1 … orb-12), asignados por orden en la lista de perfiles de Hermes. */
+/** Design system orbs (orb-1 … orb-12), assigned by order in the Hermes profile list. */
 let order: string[] = []
 
 export function setProfileOrder(names: string[]) {
@@ -18,7 +18,7 @@ export function displayName(name: string, display?: string) {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
-/** La descripción de Hermes suele ser "Nombre — rol: detalle…". Nos quedamos con el rol corto. */
+/** Hermes descriptions are usually "Name — role: detail…". We keep the short role. */
 export function shortRole(description?: string) {
   if (!description) return ''
   const s = description.replace(/^['"]|['"]$/g, '')

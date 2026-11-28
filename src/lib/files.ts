@@ -1,4 +1,6 @@
-/** Archivos que generan los agentes: detección en el texto, tipo y URL a través del puente. */
+/** Files produced by agents: detection in text, kind and URL through the bridge. */
+import { t } from './i18n'
+
 export type FileKind = 'pdf' | 'image' | 'html' | 'markdown' | 'csv' | 'code' | 'text' | 'video' | 'audio' | 'office' | 'other'
 
 const EXT: Record<string, FileKind> = {
@@ -15,9 +17,19 @@ const EXT: Record<string, FileKind> = {
   docx: 'office', doc: 'office', xlsx: 'office', xls: 'office', pptx: 'office', ppt: 'office', odt: 'office', ods: 'office'
 }
 
+/** Getters so labels are translated at read time. */
 export const KIND_LABEL: Record<FileKind, string> = {
-  pdf: 'PDF', image: 'Imagen', html: 'Página HTML', markdown: 'Documento', csv: 'Tabla', code: 'Código', text: 'Texto',
-  video: 'Vídeo', audio: 'Audio', office: 'Documento de Office', other: 'Archivo'
+  get pdf() { return t('lib.kind.pdf') },
+  get image() { return t('lib.kind.image') },
+  get html() { return t('lib.kind.html') },
+  get markdown() { return t('lib.kind.markdown') },
+  get csv() { return t('lib.kind.csv') },
+  get code() { return t('lib.kind.code') },
+  get text() { return t('lib.kind.text') },
+  get video() { return t('lib.kind.video') },
+  get audio() { return t('lib.kind.audio') },
+  get office() { return t('lib.kind.office') },
+  get other() { return t('lib.kind.other') }
 }
 
 export const fileName = (path: string) => path.split('/').filter(Boolean).pop() ?? path
@@ -31,15 +43,15 @@ export function fileUrl(path: string, profile?: string, download = false) {
   return `/api/hermes/file?${q}`
 }
 
-/** Ruta absoluta (o ~/) con extensión conocida: lo que los agentes ponen entre `comillas`. */
+/** Absolute (or ~/) path with a known extension: what agents put between `backticks`. */
 export function looksLikeFile(s: string) {
   const t = s.trim()
   return /^(~\/|\/)[^\n]*\.[a-z0-9]{1,8}$/i.test(t) && !/\s{2,}/.test(t) && fileKind(t) !== 'other'
 }
 
 /**
- * Hermes marca los archivos para entregar con líneas `MEDIA:/ruta` (es lo que envía por Telegram).
- * Las quitamos del texto y las devolvemos como adjuntos.
+ * Hermes marks deliverable files with `MEDIA:/path` lines (what it sends over Telegram).
+ * We strip them from the text and return them as attachments.
  */
 export function extractMedia(text: string): { text: string; files: string[] } {
   const files: string[] = []
@@ -51,7 +63,7 @@ export function extractMedia(text: string): { text: string; files: string[] } {
   return { text: files.length ? out.replace(/\n{3,}/g, '\n\n').trim() : text, files }
 }
 
-/** Parser CSV pequeño con comillas. */
+/** Small CSV parser with quote support. */
 export function parseCsv(text: string, sep?: string): string[][] {
   const delim = sep ?? (text.split('\n', 1)[0].includes('\t') ? '\t' : text.split('\n', 1)[0].split(';').length > text.split('\n', 1)[0].split(',').length ? ';' : ',')
   const rows: string[][] = []
@@ -74,17 +86,17 @@ export function parseCsv(text: string, sep?: string): string[][] {
 }
 
 /**
- * Mensaje del usuario tal como lo guarda Hermes: el texto con referencias `@file:ruta` en línea y,
- * al final, `--- Context Warnings ---` / `--- Attached Context ---` con el contenido expandido de los
- * archivos (agent/context_references.py). Para mostrarlo: quitamos ese pie y sacamos las referencias
- * como adjuntos. Las rutas relativas lo son al home del gateway.
+ * User message as Hermes stores it: the text with inline `@file:path` references and, at the end,
+ * `--- Context Warnings ---` / `--- Attached Context ---` with the expanded file contents
+ * (agent/context_references.py). To display it we drop that footer and pull the references out
+ * as attachments. Relative paths are relative to the gateway home.
  */
 export function parseUserMessage(raw: string): { text: string; files: { name: string; path?: string; kind: 'image' | 'file' }[] } {
   let text = raw.replace(/\n*--- (?:Context Warnings|Attached Context) ---\n[\s\S]*$/, '')
   const files: { name: string; path?: string; kind: 'image' | 'file' }[] = []
   const add = (p: string, kind: 'image' | 'file') => {
     const clean = p.replace(/^[`"']|[`"']$/g, '')
-    // Sin carpeta (p. ej. "[User attached image: x.png]") no sabemos dónde está: ficha sin enlace.
+    // No folder (e.g. "[User attached image: x.png]"): we do not know where it is, so no link.
     const path = !clean.includes('/') ? undefined : clean.startsWith('/') || clean.startsWith('~') ? clean : `~/${clean}`
     if (!files.some(f => f.name === fileName(clean) && f.path === path)) files.push({ name: fileName(clean), path, kind })
   }

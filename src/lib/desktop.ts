@@ -1,7 +1,7 @@
 /**
- * Integración con la app de escritorio (Tauri). En el navegador todo esto no hace nada.
- * Tauri inyecta `window.__TAURI__` porque la app usa `withGlobalTauri` y la ventana tiene
- * permiso para la URL del puente (src-tauri/capabilities/default.json).
+ * Desktop app integration (Tauri). In the browser all of this is a no-op.
+ * Tauri injects `window.__TAURI__` because the app uses `withGlobalTauri` and the window has
+ * permission for the bridge URL (src-tauri/capabilities/default.json).
  */
 type TauriGlobal = {
   window?: { getCurrentWindow: () => { setBadgeCount: (n?: number) => Promise<void> } }
@@ -16,7 +16,7 @@ const tauri = (): TauriGlobal | undefined => (typeof window === "undefined" ? un
 export const isDesktop = () => !!tauri()
 
 let lastBadge = -1
-/** Contador del icono del Dock. 0 lo quita. */
+/** Dock icon badge count. 0 removes it. */
 export function setDockBadge(n: number) {
   const t = tauri()
   if (!t?.window || n === lastBadge) return
@@ -25,7 +25,7 @@ export function setDockBadge(n: number) {
 }
 
 let permission: Promise<boolean> | null = null
-/** Notificación del sistema, solo si la ventana no está en primer plano. */
+/** System notification, only when the window is not focused. */
 export async function notify(title: string, body?: string) {
   const n = tauri()?.notification
   if (!n || typeof document === "undefined" || document.hasFocus()) return

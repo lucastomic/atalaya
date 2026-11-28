@@ -9,6 +9,7 @@ import { Attachments } from './Attachments'
 import { Button, Orb, PanelHeader, StatusDot, ToolCall } from '../ui/ds'
 import { ModelPicker } from './ModelPicker'
 import { modelLabel } from '../lib/models'
+import { t, tn } from '../lib/i18n'
 
 const PAGE = 120
 
@@ -43,7 +44,7 @@ export function PaneView({ paneKey, index }: { paneKey: string; index: number })
       onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
       onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false) }}
       onDrop={e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); setDragging(false); addFiles(Array.from(e.dataTransfer.files)); actions.focus(pane.key) }}>
-      {dragging && <div className="drop-hint">Suelta para adjuntar a {name}</div>}
+      {dragging && <div className="drop-hint">{t('pane.dropToAttach', { name })}</div>}
       <PanelHeader agent={name} orb={orb} title={pane.title} status={status} index={index + 1} active={focused}
         onInterrupt={() => actions.interrupt(pane.key)} onClose={() => actions.close(pane.key)} />
 
@@ -52,24 +53,24 @@ export function PaneView({ paneKey, index }: { paneKey: string; index: number })
           <div className="pane-empty">
             <Orb orb={orb} size="lg" />
             <div className="heading">{name}</div>
-            <div className="pane-empty-role">{shortRole(profile?.description) || 'Lista para trabajar'}</div>
+            <div className="pane-empty-role">{shortRole(profile?.description) || t('pane.readyToWork')}</div>
           </div>
         )}
-        {pane.status === 'loading' && pane.items.length === 0 && <div className="pane-note"><StatusDot status="working" label="Abriendo la conversación…" /></div>}
+        {pane.status === 'loading' && pane.items.length === 0 && <div className="pane-note"><StatusDot status="working" label={t('pane.opening')} /></div>}
         {pane.error && <div className="notice is-error">{pane.error}</div>}
-        {hidden > 0 && <Button size="sm" variant="ghost" className="older" onClick={() => setShowAll(true)}>Ver {hidden} mensajes anteriores</Button>}
+        {hidden > 0 && <Button size="sm" variant="ghost" className="older" onClick={() => setShowAll(true)}>{t('pane.earlier', { n: hidden })}</Button>}
         {items.map(item => <ItemView key={item.id} item={item} profile={pane.profile} />)}
         {pane.status === 'working' && !streaming && (
-          <div className="pane-note"><StatusDot status="working" label={pane.thinking && pane.thinking !== '…' ? pane.thinking : 'Pensando…'} /></div>
+          <div className="pane-note"><StatusDot status="working" label={pane.thinking && pane.thinking !== '…' ? pane.thinking : t('pane.thinking')} /></div>
         )}
         {pane.asks.map(a => <AskView key={String(a.rpcId)} ask={a} paneKey={pane.key} agent={name} />)}
         {pane.modelConfirm && (
           <div className="model-confirm">
-            <p className="ask-text">¿Cambiar a <b>{modelLabel(pane.modelConfirm.model)}</b> en esta sesión?</p>
+            <p className="ask-text">{t('pane.modelConfirmBefore')}<b>{modelLabel(pane.modelConfirm.model)}</b>{t('pane.modelConfirmAfter')}</p>
             <p className="model-confirm-note">{pane.modelConfirm.message}</p>
             <div className="ask-actions">
-              <Button size="sm" variant="primary" onClick={() => actions.setModel(pane.key, pane.modelConfirm!.model, pane.modelConfirm!.provider, true)}>Cambiar modelo</Button>
-              <Button size="sm" variant="ghost" onClick={() => actions.cancelModelChange(pane.key)}>Cancelar</Button>
+              <Button size="sm" variant="primary" onClick={() => actions.setModel(pane.key, pane.modelConfirm!.model, pane.modelConfirm!.provider, true)}>{t('pane.changeModel')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => actions.cancelModelChange(pane.key)}>{t('pane.cancel')}</Button>
             </div>
           </div>
         )}
@@ -92,7 +93,7 @@ const ItemView = memo(function ItemView({ item, profile }: { item: Item; profile
                 <img className="sent-img" src={a.preview ?? fileUrl(a.path!, profile)} alt={a.name} />
               </button>
             }
-            return <button key={i} type="button" className="att-chip sent" onClick={open} disabled={!open} title={a.path ? `${a.name} · abrir en el visor` : a.name}>
+            return <button key={i} type="button" className="att-chip sent" onClick={open} disabled={!open} title={a.path ? t('pane.openInViewerTitle', { name: a.name }) : a.name}>
               <FileText size={14} strokeWidth={1.5} /><span className="att-chip-name">{a.name}</span>
             </button>
           })}</div>
@@ -115,20 +116,20 @@ const ItemView = memo(function ItemView({ item, profile }: { item: Item; profile
   }
 })
 
-/** Las herramientas van plegadas en una línea: nombre en mono, resumen en una frase. */
+/** Tools are folded into one line: name in mono, summary in one sentence. */
 function Tools({ tools }: { tools: Tool[] }) {
   const running = tools.filter(t => !t.done)
   const secs = tools.reduce((s, t) => s + (t.duration ?? 0), 0)
   const last = running[running.length - 1] ?? tools[tools.length - 1]
   const names = [...new Set(tools.map(t => t.name))]
   const summary = running.length
-    ? (last.preview || 'en curso…')
-    : `${tools.length === 1 ? (tools[0].summary || 'hecho') : `${tools.length} herramientas · ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}`}${secs >= 1 ? ` · ${Math.round(secs)} s` : ''}`
+    ? (last.preview || t('pane.toolRunning'))
+    : `${tools.length === 1 ? (tools[0].summary || t('pane.toolDone')) : `${tn('pane.tools', tools.length)} · ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}`}${secs >= 1 ? ` · ${Math.round(secs)} s` : ''}`
   const output = tools.map(t => `${t.done ? '✓' : '…'} ${t.name}${t.duration ? ` (${t.duration.toFixed(1)} s)` : ''}${t.summary || t.preview ? `\n  ${(t.summary || t.preview || '').replace(/\n/g, '\n  ')}` : ''}`).join('\n')
   return <ToolCall name={last.name} summary={summary} output={output} running={running.length > 0} />
 }
 
-const CHOICE: Record<string, string> = { once: 'Aprobar', session: 'Aprobar en esta sesión', always: 'Aprobar siempre', deny: 'Rechazar' }
+const CHOICE: Record<string, () => string> = { once: () => t('pane.choiceOnce'), session: () => t('pane.choiceSession'), always: () => t('pane.choiceAlways'), deny: () => t('pane.choiceDeny') }
 
 function AskView({ ask, paneKey, agent }: { ask: Ask; paneKey: string; agent: string }) {
   const [value, setValue] = useState('')
@@ -139,12 +140,12 @@ function AskView({ ask, paneKey, agent }: { ask: Ask; paneKey: string; agent: st
     const choices: string[] = p.choices ?? ['once', ...(p.allow_session !== false ? ['session'] : []), ...(p.allow_permanent ? ['always'] : []), 'deny']
     return (
       <div className="ask">
-        <div className="ask-head"><StatusDot status="needs" /><span className="ask-kind at-label">Aprobación{p.tool_name ? ` · ${p.tool_name}` : ''}</span></div>
-        <p className="ask-text">{p.description || `${agent} quiere ejecutar un comando en la VPS.`}</p>
+        <div className="ask-head"><StatusDot status="needs" /><span className="ask-kind at-label">{t('pane.approval')}{p.tool_name ? ` · ${p.tool_name}` : ''}</span></div>
+        <p className="ask-text">{p.description || t('pane.approvalText', { agent })}</p>
         {p.command && <pre className="at-code">{p.command}</pre>}
         <div className="ask-actions">
           {choices.map(c => (
-            <Button key={c} size="sm" variant={c === 'once' ? 'primary' : c === 'deny' ? 'ghost' : 'quiet'} onClick={() => actions.answer(ask, { choice: c }, paneKey)}>{CHOICE[c] ?? c}</Button>
+            <Button key={c} size="sm" variant={c === 'once' ? 'primary' : c === 'deny' ? 'ghost' : 'quiet'} onClick={() => actions.answer(ask, { choice: c }, paneKey)}>{CHOICE[c]?.() ?? c}</Button>
           ))}
         </div>
       </div>
@@ -155,8 +156,8 @@ function AskView({ ask, paneKey, agent }: { ask: Ask; paneKey: string; agent: st
     const qs: { qid: string; question: string; choices?: string[] }[] = p.questions ?? []
     return (
       <div className="ask">
-        <div className="ask-head"><StatusDot status="needs" /><span className="ask-kind at-label">Pregunta</span></div>
-        <p className="ask-text">{agent} tiene {qs.length > 1 ? `${qs.length} preguntas` : 'una pregunta'}.</p>
+        <div className="ask-head"><StatusDot status="needs" /><span className="ask-kind at-label">{t('pane.question')}</span></div>
+        <p className="ask-text">{qs.length > 1 ? t('pane.clarifyMany', { agent, n: qs.length }) : t('pane.clarifyOne', { agent })}</p>
         {qs.map(q => (
           <div key={q.qid} className="ask-q">
             <div>{q.question}</div>
@@ -165,13 +166,13 @@ function AskView({ ask, paneKey, agent }: { ask: Ask; paneKey: string; agent: st
                 <Button key={c} size="sm" variant={answers[q.qid] === c ? 'primary' : 'quiet'} onClick={() => setAnswers(a => ({ ...a, [q.qid]: c }))}>{c}</Button>
               ))}</div>
             ) : (
-              <input className="field" type="text" value={answers[q.qid] ?? ''} onChange={e => setAnswers(a => ({ ...a, [q.qid]: e.target.value }))} placeholder="Tu respuesta" aria-label={q.question} />
+              <input className="field" type="text" value={answers[q.qid] ?? ''} onChange={e => setAnswers(a => ({ ...a, [q.qid]: e.target.value }))} placeholder={t('pane.yourAnswer')} aria-label={q.question} />
             )}
           </div>
         ))}
         <div className="ask-actions">
-          <Button size="sm" variant="primary" onClick={() => actions.answer(ask, { answers, outcome: 'submitted' }, paneKey)}>Responder</Button>
-          <Button size="sm" variant="ghost" onClick={() => actions.answer(ask, { outcome: 'cancelled' }, paneKey)}>Saltar</Button>
+          <Button size="sm" variant="primary" onClick={() => actions.answer(ask, { answers, outcome: 'submitted' }, paneKey)}>{t('pane.answer')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => actions.answer(ask, { outcome: 'cancelled' }, paneKey)}>{t('pane.skip')}</Button>
         </div>
       </div>
     )
@@ -180,13 +181,13 @@ function AskView({ ask, paneKey, agent }: { ask: Ask; paneKey: string; agent: st
   const isSecret = ask.method === 'secret'
   return (
     <form className="ask" onSubmit={e => { e.preventDefault(); actions.answer(ask, { value }, paneKey) }}>
-      <div className="ask-head"><StatusDot status="needs" /><span className="ask-kind at-label">{isSecret ? 'Secreto' : 'Contraseña'}</span></div>
-      <p className="ask-text">{isSecret ? `${agent} necesita ${p.env_var ?? 'un secreto'}.` : `${agent} pide la contraseña de sudo.`}</p>
+      <div className="ask-head"><StatusDot status="needs" /><span className="ask-kind at-label">{isSecret ? t('pane.secret') : t('pane.password')}</span></div>
+      <p className="ask-text">{isSecret ? t('pane.secretNeeds', { agent, secret: p.env_var ?? t('pane.aSecret') }) : t('pane.sudoAsk', { agent })}</p>
       {(p.prompt || p.command) && <pre className="at-code">{p.prompt ?? p.command}</pre>}
-      <input className="field" type="password" value={value} onChange={e => setValue(e.target.value)} autoFocus aria-label={isSecret ? 'Secreto' : 'Contraseña'} />
+      <input className="field" type="password" value={value} onChange={e => setValue(e.target.value)} autoFocus aria-label={isSecret ? t('pane.secret') : t('pane.password')} />
       <div className="ask-actions">
-        <Button size="sm" variant="primary" type="submit">Enviar</Button>
-        <Button size="sm" variant="ghost" onClick={() => actions.answer(ask, { value: '' }, paneKey)}>Rechazar</Button>
+        <Button size="sm" variant="primary" type="submit">{t('pane.send')}</Button>
+        <Button size="sm" variant="ghost" onClick={() => actions.answer(ask, { value: '' }, paneKey)}>{t('pane.reject')}</Button>
       </div>
     </form>
   )
@@ -217,10 +218,10 @@ function Composer({ pane, name, focused, pending, setPending, addFiles }: {
   const canSend = ready && !tooBig && (!!text.trim() || pending.length > 0)
   const submit = () => {
     if (!canSend) return
-    const t = text.trim()
+    const msg = text.trim()
     const files = pending
     setText(''); setPending([])
-    void actions.send(pane.key, t, files)
+    void actions.send(pane.key, msg, files)
   }
 
   return (
@@ -232,27 +233,27 @@ function Composer({ pane, name, focused, pending, setPending, addFiles }: {
               <span key={i} className={`att-chip${f.size > MAX_ATTACHMENT ? ' is-error' : ''}`} title={`${f.name} · ${fmtSize(f.size)}`}>
                 {previews[i] ? <img src={previews[i]} alt="" /> : <FileText size={14} strokeWidth={1.5} />}
                 <span className="att-chip-name">{f.name}</span>
-                <span className="att-chip-size">{f.size > MAX_ATTACHMENT ? 'Más de 25 MB' : fmtSize(f.size)}</span>
-                <button type="button" aria-label={`Quitar ${f.name}`} onClick={() => setPending(pending.filter((_, j) => j !== i))}><X size={12} strokeWidth={1.5} /></button>
+                <span className="att-chip-size">{f.size > MAX_ATTACHMENT ? t('pane.tooBig') : fmtSize(f.size)}</span>
+                <button type="button" aria-label={t('pane.remove', { name: f.name })} onClick={() => setPending(pending.filter((_, j) => j !== i))}><X size={12} strokeWidth={1.5} /></button>
               </span>
             ))}
           </div>
         )}
-        <label className="at-sr" htmlFor={`msg-${pane.key}`}>Mensaje para {name}</label>
+        <label className="at-sr" htmlFor={`msg-${pane.key}`}>{t('pane.messageFor', { name })}</label>
         <textarea id={`msg-${pane.key}`} ref={ref} rows={1} value={text} disabled={!ready}
-          placeholder={ready ? (busy ? `Añade algo mientras ${name} trabaja…` : `Escribe a ${name}…`) : 'Conectando…'}
+          placeholder={ready ? (busy ? t('pane.placeholderBusy', { name }) : t('pane.placeholder', { name })) : t('pane.connecting')}
           onChange={e => setText(e.target.value)}
           onPaste={e => { const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); addFiles(files) } }}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
         <span className="composer-bar">
           <input ref={fileInput} type="file" multiple hidden onChange={e => { addFiles(Array.from(e.target.files ?? [])); e.target.value = '' }} />
-          <button type="button" className="composer-attach" aria-label="Adjuntar archivos" title="Adjuntar archivos (también puedes arrastrarlos o pegarlos)" disabled={!ready} onClick={() => fileInput.current?.click()}>
+          <button type="button" className="composer-attach" aria-label={t('pane.attach')} title={t('pane.attachTitle')} disabled={!ready} onClick={() => fileInput.current?.click()}>
             <Paperclip size={16} strokeWidth={1.5} />
           </button>
           <ModelPicker pane={pane} />
           <span style={{ flex: 1 }} />
-          {busy && <button type="button" className="composer-stop" aria-label="Interrumpir" title="Interrumpir (⌘.)" onClick={() => actions.interrupt(pane.key)}><Square size={10} fill="currentColor" strokeWidth={0} /></button>}
-          <button type="button" className="composer-send" aria-label="Enviar" disabled={!canSend} onClick={submit}><ArrowUp size={16} strokeWidth={2} /></button>
+          {busy && <button type="button" className="composer-stop" aria-label={t('pane.interrupt')} title={t('pane.interruptTitle')} onClick={() => actions.interrupt(pane.key)}><Square size={10} fill="currentColor" strokeWidth={0} /></button>}
+          <button type="button" className="composer-send" aria-label={t('pane.send')} disabled={!canSend} onClick={submit}><ArrowUp size={16} strokeWidth={2} /></button>
         </span>
       </div>
     </div>

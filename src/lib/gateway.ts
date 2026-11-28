@@ -1,8 +1,10 @@
 /**
- * Cliente JSON-RPC del gateway de Hermes, a través del puente local (/ws).
- * Respuestas: {id, result|error}. Eventos: {method:'event', params:{type, session_id, payload}}.
- * Peticiones del servidor (approval, clarify, sudo, secret…): {id, method, params} → respondemos {id, result}.
+ * JSON-RPC client for the Hermes gateway, through the local bridge (/ws).
+ * Responses: {id, result|error}. Events: {method:'event', params:{type, session_id, payload}}.
+ * Server requests (approval, clarify, sudo, secret…): {id, method, params} → we reply {id, result}.
  */
+import { t } from './i18n'
+
 export type ConnState = 'idle' | 'connecting' | 'open' | 'error'
 export interface GatewayEvent { type: string; session_id?: string; payload?: any; seq?: number }
 export interface ServerRequest { id: string | number; method: string; params: any }
@@ -39,10 +41,10 @@ export class Gateway {
       if (this.ws !== ws) return
       this.ws = null
       if (this.ping) clearInterval(this.ping)
-      for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new Error('Conexión perdida')) }
+      for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new Error(t('lib.gw.connectionLost'))) }
       this.pending.clear()
       if (this.stopped) return
-      if (this.state !== 'error') this.setState('connecting', ev.code === 4001 ? this.lastError : 'Reconectando…')
+      if (this.state !== 'error') this.setState('connecting', ev.code === 4001 ? this.lastError : t('lib.gw.reconnecting'))
       const delay = Math.min(15000, 500 * 2 ** this.retry++)
       setTimeout(() => this.connect(), delay)
     }
@@ -61,7 +63,7 @@ export class Gateway {
     try { m = JSON.parse(raw) } catch { return }
     if (m.method === 'atalaya.status') {
       const { state, message } = m.params ?? {}
-      if (state === 'error') this.setState('error', message ?? 'Error de conexión')
+      if (state === 'error') this.setState('error', message ?? t('lib.gw.connectionError'))
       else if (state === 'connecting') this.setState('connecting', null)
       return
     }
@@ -84,7 +86,7 @@ export class Gateway {
 
   private async ready() {
     this.retry = 0
-    try { await this.call('client.capabilities', { server_requests: true }) } catch { /* gateways antiguos */ }
+    try { await this.call('client.capabilities', { server_requests: true }) } catch { /* older gateways */ }
     this.setState('open', null)
     if (this.ping) clearInterval(this.ping)
     this.ping = setInterval(() => {
@@ -95,9 +97,9 @@ export class Gateway {
 
   call<T = any>(method: string, params: Record<string, unknown> = {}, timeoutMs = 120000): Promise<T> {
     return new Promise((resolve, reject) => {
-      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) { reject(new Error('Sin conexión con Hermes')); return }
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) { reject(new Error(t('lib.gw.noConnection'))); return }
       const id = `a${this.nextId++}`
-      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`${method}: sin respuesta`)) }, timeoutMs)
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(t('lib.gw.noResponse', { method }))) }, timeoutMs)
       this.pending.set(id, { resolve, reject, timer })
       this.ws.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
     })

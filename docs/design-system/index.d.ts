@@ -1,7 +1,7 @@
 import type * as React from 'react';
-/** Número de orbe 1–12, asignado por orden en la lista de perfiles. */
+/** Orb number 1–12, assigned by order in the profile list. */
 export type OrbIndex = 1|2|3|4|5|6|7|8|9|10|11|12;
-/** Los cuatro estados de una conversación o agente. Solo `needs` usa fuego. */
+/** The four states of a conversation or agent. Only `needs` uses fire. */
 export type Status = 'working' | 'needs' | 'new' | 'ready';
 export interface OrbProps { orb: OrbIndex; size?: 'xs'|'sm'|'md'|'lg'; status?: Status | null; label?: string }
 export declare function Orb(p: OrbProps): React.ReactElement;

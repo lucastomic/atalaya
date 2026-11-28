@@ -1,4 +1,4 @@
-/** Nombre legible de un modelo: "claude-opus-5-5" → "Opus 5.5", "gpt-6.2-sol" → "GPT-6.2 Sol". */
+/** Readable model name: "claude-opus-5-5" → "Opus 5.5", "gpt-6.2-sol" → "GPT-6.2 Sol". */
 export function modelLabel(id?: string) {
   if (!id) return ''
   const c = id.match(/^claude-(opus|sonnet|haiku|fable)-(\d+)(?:[-.](\d{1,2}))?(?:-\d{8})?$/i)

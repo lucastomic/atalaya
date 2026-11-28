@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif&display=swap">
 <style>
-/* Concepto: la torre sobre el mar, los agentes flotando alrededor y un solo fuego en lo alto.
+/* Concept: the tower above the sea, agents floating around it and a single fire on top.
    Tokens del sistema de diseño de Atalaya. Página solo en oscuro, a propósito (como la portada del sistema). */
 :root {
   --surface: #121211; --raised: #1a1a18; --sunken: #0c0c0b; --sea: #232320; --sea-2: #1c1c1a;
@@ -34,7 +34,7 @@ a { color: inherit; }
 .kbd { font: 500 11px/16px var(--mono); min-width: 18px; padding: 0 4px; text-align: center; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--muted); display: inline-block; }
 .btn-primary .kbd { background: transparent; border-color: currentColor; color: inherit; opacity: .7; }
 
-/* ---------- navegación */
+/* ---------- navigation */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
 .nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--surface) 80%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .nav-in { display: flex; align-items: center; gap: 28px; height: 64px; }
@@ -47,7 +47,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .pill-btn { display: inline-flex; align-items: center; height: 34px; padding: 0 16px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font: 500 14px/1 var(--sans); text-decoration: none; white-space: nowrap; }
 .pill-btn:hover { opacity: .88; }
 
-/* ---------- portada: la primera pantalla entera; la torre detrás, de pie sobre el mar */
+/* ---------- hero: the whole first screen; the tower behind, standing on the sea */
 .hero { position: relative; overflow: hidden; }
 .hero-stage { position: relative; min-height: calc(100svh - 64px); display: flex; flex-direction: column; justify-content: center; padding-block: 64px 200px; }
 .hero-scene { position: absolute; inset: 0; pointer-events: none; }
@@ -83,12 +83,12 @@ h1 { margin: 0; font: 500 clamp(40px, 5vw, 72px)/1.05 var(--sans); letter-spacin
 .ring { fill: none; stroke: var(--surface); stroke-width: 4; opacity: 0; transition: opacity .35s; }
 .needs .ring { opacity: 1; }
 
-/* la captura sale del mar: las franjas siguen por detrás de su borde superior */
+/* the screenshot rises from the sea: the bands continue behind its top edge */
 .shot-sec { position: relative; }
 .shot-sea { position: absolute; left: 0; right: 0; top: 0; height: 170px; pointer-events: none; }
 .shot-sea svg { width: 100%; height: 100%; display: block; }
 
-/* ---------- la captura: a tamaño real, recortada y fundida */
+/* ---------- the screenshot: real size, cropped and faded */
 .shot-wrap { position: relative; z-index: 2; padding-top: 24px; perspective: 2400px; }
 .shot-fade { -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); }
 .shot { position: relative; width: 100%; aspect-ratio: 1376 / 780; border-radius: 14px 14px 0 0; background: var(--surface); overflow: hidden; box-shadow: 0 0 0 1px var(--line-strong), 0 -1px 0 0 #ffffff14 inset, 0 50px 140px -40px #000; transform: rotateX(10deg); transform-origin: 50% 0; transition: transform 1.1s cubic-bezier(.16,.8,.2,1); }
@@ -193,7 +193,7 @@ h1 { margin: 0; font: 500 clamp(40px, 5vw, 72px)/1.05 var(--sans); letter-spacin
 .p-comp .model { display: inline-flex; align-items: center; gap: 3px; }
 .p-comp .send { width: 28px; height: 28px; border-radius: 7px; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; opacity: .35; }
 
-/* paleta ⌘N flotando sobre la captura */
+/* ⌘N palette floating over the screenshot */
 .palette { position: absolute; left: 50%; top: 150px; width: 520px; transform: translate(-50%, 8px) scale(.98); opacity: 0; pointer-events: none; background: var(--raised); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 30px 80px -10px #000000e6, 0 0 0 1px #ffffff0a; overflow: hidden; transition: opacity .35s, transform .35s; z-index: 3; }
 .app.show-palette .palette { opacity: 1; transform: translate(-50%, 0) scale(1); }
 .pal-in { display: flex; align-items: center; gap: 9px; padding: 14px 18px; border-bottom: 1px solid var(--line); font-size: 16px; }
@@ -207,7 +207,7 @@ h1 { margin: 0; font: 500 clamp(40px, 5vw, 72px)/1.05 var(--sans); letter-spacin
 .pal-list .n { font-weight: 500; }
 .pal-list .r { flex: 1; color: var(--muted); font-size: 13.5px; }
 
-/* ciclo de Teo: te necesita → trabajando (aprobado) → respuesta nueva */
+/* Teo's cycle: needs you → working (approved) → new reply */
 .only { display: none !important; }
 .app[data-step="0"] .s0, .app[data-step="1"] .s1, .app[data-step="2"] .s2 { display: flex !important; }
 .app[data-step="0"] .st.s0, .app[data-step="1"] .st.s1, .app[data-step="2"] .st.s2 { display: inline-flex !important; }
@@ -345,17 +345,18 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M4 4v4h4M20 20v-4h-4"/></symbol>
 </svg>
 
-<nav class="nav" aria-label="Principal">
+<nav class="nav" aria-label="Main">
   <div class="wrap nav-in">
     <a class="brand" href="#top"><svg width="22" height="22" aria-hidden="true"><use href="#mark"/></svg>atalaya</a>
     <span class="spacer"></span>
     <div class="nav-links">
-      <a href="#asi">Cómo se usa</a>
-      <a href="#por-que">Por qué</a>
-      <a href="#como">Cómo funciona</a>
+      <a href="#asi">How to use it</a>
+      <a href="#por-que">Why</a>
+      <a href="#como">How it works</a>
+      <a href="es.html">ES</a>
     </div>
     <span class="nav-sep" aria-hidden="true"></span>
-    <a class="pill-btn" href="#acceso">Pedir acceso</a>
+    <a class="pill-btn" href="#acceso">Request access</a>
   </div>
 </nav>
 
@@ -386,18 +387,18 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
       </svg>
     </div>
     <div class="wrap hero-copy">
-      <h1>Todo tu equipo de agentes, en una sola ventana.</h1>
-      <p class="sub">Una interfaz sencilla para Hermes. Abre una sesión con cualquier agente en un segundo, ten varias a la vista y entérate solo cuando alguno te necesita.</p>
+      <h1>All your agents, in one window.</h1>
+      <p class="sub">A simple interface for Hermes. Open a session with any agent in a second, keep several in view, and only hear about it when one needs you.</p>
       <div class="cta-row">
-        <a class="pill-btn" href="#acceso">Pedir acceso</a>
-        <a class="new-link" href="#asi"><b>Beta privada</b> Cómo se usa →</a>
+        <a class="pill-btn" href="#acceso">Request access</a>
+        <a class="new-link" href="#asi"><b>Private beta</b> How to use it →</a>
       </div>
     </div>
-    <a class="scroll-hint" href="#app-shot"><span>Mira cómo funciona</span><i></i></a>
+    <a class="scroll-hint" href="#app-shot"><span>See how it works</span><i></i></a>
   </div>
 </header>
 
-<section class="shot-sec" id="app-shot" aria-label="La app">
+<section class="shot-sec" id="app-shot" aria-label="The app">
   <div class="shot-sea" aria-hidden="true">
     <svg viewBox="0 0 1440 170" preserveAspectRatio="none">
       <rect class="sea-band" x="0" y="0" width="1440" height="74"/>
@@ -408,22 +409,22 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
   <div class="wide">
     <div class="shot-wrap" id="shot-wrap">
       <div class="shot-fade">
-        <div class="shot" id="shot" role="img" aria-label="Captura de Atalaya con un equipo de ejemplo: a la izquierda la lista de conversaciones de todos los agentes, arriba los chips de los agentes y dos paneles abiertos en paralelo. Teo pide aprobación para ejecutar un comando mientras Nora revisa una factura.">
+        <div class="shot" id="shot" role="img" aria-label="Screenshot of Atalaya with a sample team: on the left, the conversation list for every agent; at the top, the agent chips; and two panels open side by side. Teo asks for approval to run a command while Nora reviews an invoice.">
           <div class="app has-needs" id="app" data-step="0" aria-hidden="true">
             <aside class="a-side">
               <div class="a-brand"><svg width="18" height="18"><use href="#mark"/></svg>atalaya<span class="conn"></span><span class="sp"></span><span class="icb"><svg class="ic"><use href="#i-panel"/></svg></span></div>
-              <div class="a-search"><svg class="ic"><use href="#i-search"/></svg><span>Buscar conversación</span><span class="kbd">⌘</span><span class="kbd">K</span></div>
-              <div class="a-sec">Conversaciones</div>
-              <div class="a-filters"><span class="on">Todas</span><span>Activas <i>3</i></span><span>Sin leer <i>1</i></span></div>
+              <div class="a-search"><svg class="ic"><use href="#i-search"/></svg><span>Search conversations</span><span class="kbd">⌘</span><span class="kbd">K</span></div>
+              <div class="a-sec">Conversations</div>
+              <div class="a-filters"><span class="on">All</span><span>Active <i>3</i></span><span>Unread <i>1</i></span></div>
               <div class="a-list">
-                <div class="row needs" id="row-teo"><span class="orb md on-fire" style="--o: var(--orb-2)" id="o1"><span class="f"></span></span><div class="r-main"><div class="r-top"><span class="r-agent">Teo</span><span class="r-title">Cargo inesperado en la nube</span></div><div class="r-bot"><span class="r-snip">gcloud billing accounts list</span>
-                  <span class="st needs only s0"><span class="dot"></span>Te necesita</span><span class="st working only s1"><span class="dot"></span>Trabajando</span><span class="st new only s2"><span class="dot"></span></span></div></div></div>
-                <div class="row"><span class="orb md" style="--o: var(--orb-1)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Nora</span><span class="r-title">Factura del proveedor</span></div><div class="r-bot"><span class="r-snip">Cruzando con el pedido</span><span class="st working"><span class="dot"></span>Trabajando</span></div></div></div>
-                <div class="row"><span class="orb md" style="--o: var(--orb-3)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Iris</span><span class="r-title">Caída de ingresos esta semana</span></div><div class="r-bot"><span class="r-snip">2 subagentes revisando pagos</span><span class="st working"><span class="dot"></span>Trabajando</span></div></div></div>
-                <div class="row"><span class="orb md" style="--o: var(--orb-4)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Leo</span><span class="r-title">Cobros pendientes</span><span class="r-time">2 min</span></div><div class="r-bot"><span class="r-snip">Resumen por cliente listo</span><span class="st new"><span class="dot"></span></span></div></div></div>
-                <div class="row ready"><span class="orb md" style="--o: var(--orb-12)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Vera</span><span class="r-title">Candidatos para ventas</span><span class="r-time">ayer</span></div><div class="r-bot"><span class="r-snip">Lista corta de 8 perfiles</span><span class="st ready"><span class="dot"></span></span></div></div></div>
-                <div class="row ready"><span class="orb md" style="--o: var(--orb-10)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Hugo</span><span class="r-title">Respuesta a un partner</span><span class="r-time">lun</span></div><div class="r-bot"><span class="r-snip">Borrador con las condiciones nuevas</span><span class="st ready"><span class="dot"></span></span></div></div></div>
-                <div class="row ready"><span class="orb md" style="--o: var(--orb-7)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Sara</span><span class="r-title">Guion del primer vídeo</span><span class="r-time">vie</span></div><div class="r-bot"><span class="r-snip">Estructura en tres actos</span><span class="st ready"><span class="dot"></span></span></div></div></div>
+                <div class="row needs" id="row-teo"><span class="orb md on-fire" style="--o: var(--orb-2)" id="o1"><span class="f"></span></span><div class="r-main"><div class="r-top"><span class="r-agent">Teo</span><span class="r-title">Unexpected cloud charge</span></div><div class="r-bot"><span class="r-snip">gcloud billing accounts list</span>
+                  <span class="st needs only s0"><span class="dot"></span>Needs you</span><span class="st working only s1"><span class="dot"></span>Working</span><span class="st new only s2"><span class="dot"></span></span></div></div></div>
+                <div class="row"><span class="orb md" style="--o: var(--orb-1)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Nora</span><span class="r-title">Supplier invoice</span></div><div class="r-bot"><span class="r-snip">Matching it against the order</span><span class="st working"><span class="dot"></span>Working</span></div></div></div>
+                <div class="row"><span class="orb md" style="--o: var(--orb-3)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Iris</span><span class="r-title">Revenue drop this week</span></div><div class="r-bot"><span class="r-snip">2 subagents checking payments</span><span class="st working"><span class="dot"></span>Working</span></div></div></div>
+                <div class="row"><span class="orb md" style="--o: var(--orb-4)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Leo</span><span class="r-title">Outstanding payments</span><span class="r-time">2 min</span></div><div class="r-bot"><span class="r-snip">Summary by customer ready</span><span class="st new"><span class="dot"></span></span></div></div></div>
+                <div class="row ready"><span class="orb md" style="--o: var(--orb-12)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Vera</span><span class="r-title">Sales candidates</span><span class="r-time">yesterday</span></div><div class="r-bot"><span class="r-snip">Shortlist of 8 profiles</span><span class="st ready"><span class="dot"></span></span></div></div></div>
+                <div class="row ready"><span class="orb md" style="--o: var(--orb-10)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Hugo</span><span class="r-title">Reply to a partner</span><span class="r-time">Mon</span></div><div class="r-bot"><span class="r-snip">Draft with the new terms</span><span class="st ready"><span class="dot"></span></span></div></div></div>
+                <div class="row ready"><span class="orb md" style="--o: var(--orb-7)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Sara</span><span class="r-title">Script for the first video</span><span class="r-time">Fri</span></div><div class="r-bot"><span class="r-snip">Three-act structure</span><span class="st ready"><span class="dot"></span></span></div></div></div>
               </div>
             </aside>
 
@@ -441,46 +442,46 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
                   <span class="chip"><span class="orb" style="--o: var(--orb-10)"></span>Hugo</span>
                 </div>
                 <span class="inbox-btn"><svg class="ic"><use href="#i-inbox"/></svg><span class="count">1</span></span>
-                <span class="newbtn">Nueva sesión <span class="kbd">⌘</span><span class="kbd">N</span></span>
+                <span class="newbtn">New session <span class="kbd">⌘</span><span class="kbd">N</span></span>
               </div>
               <div class="a-grid">
                 <div class="pane active">
-                  <div class="p-head"><span class="orb on-fire" style="--o: var(--orb-2)" id="o3"><span class="f"></span></span><b>Teo</b><span class="p-title">Cargo inesperado en la nube</span>
-                    <span class="st needs only s0"><span class="dot"></span>Te necesita</span><span class="st working only s1"><span class="dot"></span>Trabajando</span><span class="st new only s2"><span class="dot"></span>Respuesta nueva</span>
+                  <div class="p-head"><span class="orb on-fire" style="--o: var(--orb-2)" id="o3"><span class="f"></span></span><b>Teo</b><span class="p-title">Unexpected cloud charge</span>
+                    <span class="st needs only s0"><span class="dot"></span>Needs you</span><span class="st working only s1"><span class="dot"></span>Working</span><span class="st new only s2"><span class="dot"></span>New reply</span>
                     <span class="sp"></span><span class="kbd">⌘</span><span class="kbd">1</span></div>
                   <div class="p-body">
-                    <div class="u">Mira de dónde sale el cargo extra de la nube de este mes.</div>
-                    <div class="a">He localizado el servicio. Para ver el desglose por proyecto necesito listar las cuentas de facturación.</div>
+                    <div class="u">Find out where this month's extra cloud charge comes from.</div>
+                    <div class="a">I found the service. To see the breakdown by project, I need to list the billing accounts.</div>
                     <div class="ask only s0">
-                      <div class="ask-h"><span class="st needs"><span class="dot"></span></span><span class="lbl">Aprobación</span></div>
-                      <div>Teo quiere ejecutar un comando en tu servidor.</div>
+                      <div class="ask-h"><span class="st needs"><span class="dot"></span></span><span class="lbl">Approval</span></div>
+                      <div>Teo wants to run a command on your server.</div>
                       <code>gcloud billing accounts list</code>
-                      <div class="ask-actions"><span class="mbtn primary">Aprobar <span class="kbd">↵</span></span><span class="mbtn">Aprobar en esta sesión</span><span class="mbtn ghost">Rechazar</span></div>
+                      <div class="ask-actions"><span class="mbtn primary">Approve <span class="kbd">↵</span></span><span class="mbtn">Approve for this session</span><span class="mbtn ghost">Reject</span></div>
                     </div>
                     <div class="tool only s1"><span>›</span><code>gcloud</code><span>billing accounts list</span><span class="sp"></span><span class="st working"><span class="dot"></span></span></div>
-                    <div class="a blk only s2">Viene del <b>almacén de datos</b>: consultas programadas que se lanzan cada hora. Te propongo pasarlas a diario.</div>
+                    <div class="a blk only s2">It comes from the <b>data warehouse</b>: scheduled queries that run every hour. I suggest moving them to daily.</div>
                   </div>
-                  <div class="p-comp"><span>Escribe a Teo…</span><div class="bar"><svg class="ic"><use href="#i-clip"/></svg><span class="model">Opus 5.5 <svg class="ic" style="width:12px;height:12px"><use href="#i-down"/></svg></span><span class="sp"></span><span class="send"><svg class="ic"><use href="#i-up"/></svg></span></div></div>
+                  <div class="p-comp"><span>Message Teo…</span><div class="bar"><svg class="ic"><use href="#i-clip"/></svg><span class="model">Opus 5.5 <svg class="ic" style="width:12px;height:12px"><use href="#i-down"/></svg></span><span class="sp"></span><span class="send"><svg class="ic"><use href="#i-up"/></svg></span></div></div>
                 </div>
                 <div class="pane">
-                  <div class="p-head"><span class="orb" style="--o: var(--orb-1)"></span><b>Nora</b><span class="p-title">Factura del proveedor</span><span class="st working"><span class="dot"></span>Trabajando</span><span class="sp"></span><span class="ghost">Interrumpir <span class="kbd">⌘</span><span class="kbd">.</span></span></div>
+                  <div class="p-head"><span class="orb" style="--o: var(--orb-1)"></span><b>Nora</b><span class="p-title">Supplier invoice</span><span class="st working"><span class="dot"></span>Working</span><span class="sp"></span><span class="ghost">Interrupt <span class="kbd">⌘</span><span class="kbd">.</span></span></div>
                   <div class="p-body">
-                    <div class="u">Revisa la factura del proveedor antes de pagarla.</div>
-                    <div class="tool"><span>›</span><code>mail.search</code><span>3 herramientas · 8 s</span></div>
-                    <div class="a">He cruzado la factura con el pedido y el último correo del proveedor:
-                      <ul><li><b>Unidades:</b> coinciden con el pedido.</li><li><b>Precio unitario:</b> el mismo que en la oferta.</li><li><b>Portes e IVA:</b> comprobando<span class="caret"></span></li></ul>
+                    <div class="u">Check the supplier invoice before we pay it.</div>
+                    <div class="tool"><span>›</span><code>mail.search</code><span>3 tools · 8 s</span></div>
+                    <div class="a">I matched the invoice against the order and the supplier's last email:
+                      <ul><li><b>Units:</b> match the order.</li><li><b>Unit price:</b> same as the quote.</li><li><b>Shipping and VAT:</b> checking<span class="caret"></span></li></ul>
                     </div>
                   </div>
-                  <div class="p-comp"><span>Añade algo mientras Nora trabaja…</span><div class="bar"><svg class="ic"><use href="#i-clip"/></svg><span class="model">Opus 5.5 <svg class="ic" style="width:12px;height:12px"><use href="#i-down"/></svg></span><span class="sp"></span><span class="send"><svg class="ic"><use href="#i-up"/></svg></span></div></div>
+                  <div class="p-comp"><span>Add something while Nora works…</span><div class="bar"><svg class="ic"><use href="#i-clip"/></svg><span class="model">Opus 5.5 <svg class="ic" style="width:12px;height:12px"><use href="#i-down"/></svg></span><span class="sp"></span><span class="send"><svg class="ic"><use href="#i-up"/></svg></span></div></div>
                 </div>
               </div>
 
               <div class="palette" aria-hidden="true">
-                <div class="pal-in"><span class="p">Nueva sesión con</span><span class="q" id="pal-q">le</span><span class="cur"></span><span class="sp"></span><span class="kbd">⌘</span><span class="kbd">N</span></div>
+                <div class="pal-in"><span class="p">New session with</span><span class="q" id="pal-q">le</span><span class="cur"></span><span class="sp"></span><span class="kbd">⌘</span><span class="kbd">N</span></div>
                 <ul class="pal-list">
-                  <li class="on"><span class="orb" style="--o: var(--orb-4)"></span><span class="n">Leo</span><span class="r">Asistente · correo y agenda</span><span class="kbd">↵</span></li>
-                  <li><span class="orb" style="--o: var(--orb-12)"></span><span class="n">Vera</span><span class="r">Ventas · selección</span></li>
-                  <li><span class="orb" style="--o: var(--orb-3)"></span><span class="n">Iris</span><span class="r">Analítica · métricas</span></li>
+                  <li class="on"><span class="orb" style="--o: var(--orb-4)"></span><span class="n">Leo</span><span class="r">Assistant · email and calendar</span><span class="kbd">↵</span></li>
+                  <li><span class="orb" style="--o: var(--orb-12)"></span><span class="n">Vera</span><span class="r">Sales · recruiting</span></li>
+                  <li><span class="orb" style="--o: var(--orb-3)"></span><span class="n">Iris</span><span class="r">Analytics · metrics</span></li>
                 </ul>
               </div>
             </div>
@@ -494,37 +495,37 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
 <section class="sec" id="asi">
   <div class="wrap">
     <div class="sec-head">
-      <div><span class="label">Así de sencillo</span><h2>Tres gestos. <span class="dim">Todo el día.</span></h2></div>
-      <p>Atalaya no añade funciones a Hermes. Te quita pasos para que trabajar con varios agentes a la vez sea fluido.</p>
+      <div><span class="label">That simple</span><h2>Three moves. <span class="dim">All day.</span></h2></div>
+      <p>Atalaya doesn't add features to Hermes. It removes steps, so working with several agents at once feels smooth.</p>
     </div>
     <div class="steps">
       <article class="card step">
         <span class="step-n">1</span>
-        <h3>Abre</h3>
-        <p>Pulsa ⌘N y escribe el nombre del agente. La sesión se abre al lado de las demás. Nada se cierra.</p>
+        <h3>Open</h3>
+        <p>Press ⌘N and type the agent's name. The session opens next to the others. Nothing closes.</p>
         <div class="keys" id="keys">
           <span class="bigkey">⌘N</span><span class="arrow">→</span><span class="bigkey">no</span><span class="arrow">→</span><span class="bigkey">↵</span>
-          <span class="keys-out" id="keys-out"><span class="orb md" style="--o: var(--orb-1)"></span><span class="hello">Nora, lista.</span></span>
+          <span class="keys-out" id="keys-out"><span class="orb md" style="--o: var(--orb-1)"></span><span class="hello">Nora, ready.</span></span>
         </div>
       </article>
       <article class="card step">
         <span class="step-n">2</span>
-        <h3>Mira</h3>
-        <p>Todas tus conversaciones en una lista, de todos los agentes, con su estado. Sabes quién trabaja sin entrar en ninguna.</p>
+        <h3>Look</h3>
+        <p>All your conversations from every agent in one list, each with its state. You know who is working without opening any of them.</p>
         <div class="demo">
-          <div class="row"><span class="orb md" style="--o: var(--orb-1)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Nora</span><span class="r-title">Factura del proveedor</span></div><div class="r-bot"><span class="r-snip">Cruzando con el pedido</span><span class="st working"><span class="dot"></span>Trabajando</span></div></div></div>
-          <div class="row"><span class="orb md" style="--o: var(--orb-4)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Leo</span><span class="r-title">Cobros pendientes</span></div><div class="r-bot"><span class="r-snip">Resumen listo</span><span class="st new"><span class="dot"></span>Respuesta nueva</span></div></div></div>
-          <div class="row ready"><span class="orb md" style="--o: var(--orb-12)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Vera</span><span class="r-title">Candidatos para ventas</span></div><div class="r-bot"><span class="r-snip">Lista corta</span><span class="st ready"><span class="dot"></span>Lista</span></div></div></div>
+          <div class="row"><span class="orb md" style="--o: var(--orb-1)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Nora</span><span class="r-title">Supplier invoice</span></div><div class="r-bot"><span class="r-snip">Matching it against the order</span><span class="st working"><span class="dot"></span>Working</span></div></div></div>
+          <div class="row"><span class="orb md" style="--o: var(--orb-4)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Leo</span><span class="r-title">Outstanding payments</span></div><div class="r-bot"><span class="r-snip">Summary ready</span><span class="st new"><span class="dot"></span>New reply</span></div></div></div>
+          <div class="row ready"><span class="orb md" style="--o: var(--orb-12)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Vera</span><span class="r-title">Sales candidates</span></div><div class="r-bot"><span class="r-snip">Shortlist</span><span class="st ready"><span class="dot"></span>Ready</span></div></div></div>
         </div>
       </article>
       <article class="card step">
         <span class="step-n">3</span>
-        <h3>Responde</h3>
-        <p>Cuando un agente te necesita, se enciende un fuego. Apruebas o contestas desde ahí y vuelves a lo tuyo.</p>
+        <h3>Reply</h3>
+        <p>When an agent needs you, a fire lights up. Approve or answer from there and get back to your work.</p>
         <div class="ask mini">
-          <div class="ask-h"><span class="st needs"><span class="dot"></span></span><span class="lbl">Aprobación</span></div>
-          <div>Teo quiere ejecutar un comando en tu servidor.</div>
-          <div class="ask-actions"><span class="mbtn primary">Aprobar <span class="kbd">↵</span></span><span class="mbtn ghost">Rechazar</span></div>
+          <div class="ask-h"><span class="st needs"><span class="dot"></span></span><span class="lbl">Approval</span></div>
+          <div>Teo wants to run a command on your server.</div>
+          <div class="ask-actions"><span class="mbtn primary">Approve <span class="kbd">↵</span></span><span class="mbtn ghost">Reject</span></div>
         </div>
       </article>
     </div>
@@ -534,41 +535,41 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
 <section class="sec" id="por-que">
   <div class="wrap">
     <div class="sec-head">
-      <div><span class="label">Por qué Atalaya</span><h2>Hermes te da un equipo. <span class="dim">Faltaba la sala de mando.</span></h2></div>
-      <p>Con agentes especializados (finanzas, ingeniería, ventas, un asistente) acabas trabajando con varios a la vez. Los clientes de chat están pensados para hablar con uno cada vez.</p>
+      <div><span class="label">Why Atalaya</span><h2>Hermes gives you a team. <span class="dim">It was missing a control room.</span></h2></div>
+      <p>With specialized agents for finance, engineering, sales or personal assistance, you end up working with several at once. Chat clients are built to talk to one at a time.</p>
     </div>
     <div class="why-grid">
       <article class="card">
-        <span class="label">Hueco 1</span>
-        <h3>Cambiar de agente es cambiar de pantalla</h3>
-        <p>Para hablar con otro perfil sales de la conversación en la que estabas. Lo que tenías abierto se queda atrás y pierdes el hilo.</p>
+        <span class="label">Gap 1</span>
+        <h3>Switching agents means switching screens</h3>
+        <p>To talk to another profile, you leave the conversation you were in. What you had open falls behind and you lose the thread.</p>
       </article>
       <article class="card">
-        <span class="label">Hueco 2</span>
-        <h3>No ves quién te espera</h3>
-        <p>Un agente pide aprobación, otro termina y un tercero sigue trabajando. No te enteras hasta que entras en cada uno.</p>
+        <span class="label">Gap 2</span>
+        <h3>You can't see who is waiting on you</h3>
+        <p>One agent asks for approval, another finishes and a third keeps working. You don't find out until you open each one.</p>
       </article>
       <article class="card">
-        <span class="label">Hueco 3</span>
-        <h3>Las conversaciones, repartidas</h3>
-        <p>Cada agente guarda las suyas por separado. Para retomar algo tienes que recordar con quién lo hablaste.</p>
+        <span class="label">Gap 3</span>
+        <h3>Conversations are scattered</h3>
+        <p>Each agent keeps its own. To pick something back up, you have to remember who you talked to.</p>
       </article>
     </div>
     <div class="compare">
       <div class="cmp cmp-before">
-        <div class="cmp-head"><span class="label">En un cliente para un agente</span><b class="cmp-time">≈ 10 s</b></div>
+        <div class="cmp-head"><span class="label">In a single-agent client</span><b class="cmp-time">≈ 10 s</b></div>
         <ol>
-          <li><span>1</span>Ir a la lista de perfiles</li>
-          <li><span>2</span>Elegir el agente</li>
-          <li><span>3</span>Dejar atrás la conversación abierta</li>
-          <li><span>4</span>Crear la sesión nueva</li>
-          <li><span>5</span>Volver al agente anterior para seguir</li>
+          <li><span>1</span>Go to the profile list</li>
+          <li><span>2</span>Pick the agent</li>
+          <li><span>3</span>Leave the open conversation behind</li>
+          <li><span>4</span>Create the new session</li>
+          <li><span>5</span>Go back to the previous agent to continue</li>
         </ol>
       </div>
       <div class="cmp cmp-after">
-        <div class="cmp-head"><span class="label">En Atalaya</span><b class="cmp-time">≈ 1 s</b></div>
+        <div class="cmp-head"><span class="label">In Atalaya</span><b class="cmp-time">≈ 1 s</b></div>
         <div class="keys static"><span class="bigkey">⌘N</span><span class="arrow">→</span><span class="bigkey">no</span><span class="arrow">→</span><span class="bigkey">↵</span></div>
-        <p>Nora se abre en un panel nuevo, al lado de los demás. Nada se cierra, y la bandeja te avisa de quién te necesita.</p>
+        <p>Nora opens in a new panel, next to the others. Nothing closes, and the inbox tells you who needs you.</p>
       </div>
     </div>
   </div>
@@ -577,27 +578,27 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
 <section class="sec" id="como">
   <div class="wrap">
     <div class="sec-head">
-      <div><span class="label">Cómo funciona</span><h2>Una conexión fija. <span class="dim">Nada más.</span></h2></div>
-      <p>Atalaya no sustituye a Hermes. Es otra ventana al mismo gateway, así que Telegram, Slack y el cron siguen funcionando igual.</p>
+      <div><span class="label">How it works</span><h2>One persistent connection. <span class="dim">That's it.</span></h2></div>
+      <p>Atalaya doesn't replace Hermes. It is another window onto the same gateway, so Telegram, Slack and cron keep working as before.</p>
     </div>
     <div class="arch">
-      <div class="node"><span class="label">Mac</span><b>Atalaya</b><code>Tauri · ventana nativa</code></div>
-      <div class="node"><span class="label">Puente local</span><b>Un solo socket</b><code>solo escucha en tu Mac</code></div>
-      <div class="node"><span class="label">Conexión</span><b>Local o por SSH</b><code>una sola, fija</code></div>
-      <div class="node"><span class="label">Tu Hermes</span><b>Gateway de Hermes</b><code>en tu Mac o tu servidor</code></div>
-      <div class="node"><span class="label">Equipo</span><b>Tus agentes</b><code>todos los perfiles que tengas</code></div>
+      <div class="node"><span class="label">Mac</span><b>Atalaya</b><code>Tauri · native window</code></div>
+      <div class="node"><span class="label">Local bridge</span><b>One socket</b><code>listens only on your Mac</code></div>
+      <div class="node"><span class="label">Connection</span><b>Local or over SSH</b><code>one, persistent</code></div>
+      <div class="node"><span class="label">Your Hermes</span><b>Hermes gateway</b><code>on your Mac or your server</code></div>
+      <div class="node"><span class="label">Team</span><b>Your agents</b><code>every profile you have</code></div>
     </div>
-    <p class="arch-note">Un ticket interactivo abre un único WebSocket que sirve a todos los perfiles; cada llamada lleva su <code>profile</code>. El puente solo escucha en tu Mac y rechaza cualquier otro origen.</p>
+    <p class="arch-note">An interactive ticket opens a single WebSocket that serves every profile. Each call carries its <code>profile</code>. The bridge listens only on your Mac and rejects any other origin.</p>
   </div>
 </section>
 
 <section class="final" id="acceso">
   <div class="wrap in">
     <svg width="52" height="52" aria-hidden="true"><use href="#mark"/></svg>
-    <h2>Sube a la torre.</h2>
-    <p class="lede">Atalaya está en beta privada para macOS. Se conecta al Hermes que ya usas, en tu Mac o en tu servidor, sin cambiar nada de tu configuración.</p>
-    <div class="cta-row" style="justify-content:center"><span class="btn btn-primary" aria-disabled="true">Pedir acceso · pronto</span><a class="btn" href="#asi">Cómo se usa</a></div>
-    <p class="meta">macOS 13 o posterior · Hermes Agent v0.23 o posterior</p>
+    <h2>Climb the tower.</h2>
+    <p class="lede">Atalaya is in private beta for macOS. It connects to the Hermes you already use, on your Mac or your server, without changing anything in your setup.</p>
+    <div class="cta-row" style="justify-content:center"><span class="btn btn-primary" aria-disabled="true">Request access · soon</span><a class="btn" href="#asi">How to use it</a></div>
+    <p class="meta">macOS 13 or later · Hermes Agent v0.23 or later</p>
   </div>
   <div class="final-scene" aria-hidden="true">
     <svg viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice">
@@ -623,9 +624,9 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
 <footer>
   <div class="wrap foot">
     <svg width="16" height="16" aria-hidden="true"><use href="#mark"/></svg>
-    <span>Atalaya · interfaz de escritorio para Hermes</span>
+    <span>Atalaya · desktop interface for Hermes</span>
     <span class="sp"></span>
-    <span>Proyecto independiente. No está afiliado a Nous Research ni a Hermes Agent.</span>
+    <span>Independent project. Not affiliated with Nous Research or Hermes Agent.</span>
   </div>
 </footer>
 
@@ -634,7 +635,7 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var shot = document.getElementById('shot'), app = document.getElementById('app'), wrap = document.getElementById('shot-wrap');
 
-  // La captura está a tamaño real (1376 × 780); solo se reduce en pantallas más estrechas.
+  // The screenshot is real size (1376 × 780); it only scales down on narrower screens.
   function fit() { app.style.setProperty('--s', Math.min(1, shot.clientWidth / 1376)); }
   fit();
   if ('ResizeObserver' in window) new ResizeObserver(fit).observe(shot); else window.addEventListener('resize', fit);
@@ -642,7 +643,7 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
   function tilt() { wrap.classList.toggle('flat', window.scrollY > 60); }
   window.addEventListener('scroll', tilt, { passive: true }); tilt();
 
-  // Teo: te necesita → trabajando (aprobado) → respuesta nueva + ⌘N para abrir a Leo.
+  // Teo: needs you → working (approved) → new reply, plus ⌘N to open Leo.
   var fires = ['o1', 'o2', 'o3'].map(function (id) { return document.getElementById(id); });
   var row = document.getElementById('row-teo'), sceneTeo = document.getElementById('scene-teo'), q = document.getElementById('pal-q');
   var step = 0, waits = [3800, 2600, 3400];
@@ -663,7 +664,7 @@ footer { border-top: 1px solid var(--line); background: var(--surface); position
   paint();
   if (!reduce) (function loop() { setTimeout(function () { step = (step + 1) % 3; paint(); loop(); }, waits[step]); })();
 
-  // ⌘N → no → ↵ en la sección de producto
+  // ⌘N → no → ↵ in the product section
   var keys = Array.prototype.slice.call(document.querySelectorAll('#keys .bigkey')), out = document.getElementById('keys-out');
   if (out) {
     var play = function () {

@@ -6,16 +6,17 @@ import { Markdown } from './Markdown'
 import { FileIcon } from './Attachments'
 import { X } from 'lucide-react'
 import { Button, Orb, StatusDot } from '../ui/ds'
+import { locale, t } from '../lib/i18n'
 
 const TEXT_MAX = 5 * 1024 * 1024
 
-/** Visor de archivos a la derecha (como los artefactos de Claude): divide la pantalla, con pestañas. */
+/** File viewer on the right (like Claude's artifacts): splits the screen, with tabs. */
 export function Viewer() {
   const tabs = useStore(s => s.viewer.tabs)
   const activeKey = useStore(s => s.viewer.active)
   const width = useStore(s => s.viewer.width)
   const profiles = useStore(s => s.profiles)
-  const active = tabs.find(t => t.key === activeKey) ?? tabs[tabs.length - 1]
+  const active = tabs.find(tab => tab.key === activeKey) ?? tabs[tabs.length - 1]
   const dragging = useRef(false)
 
   useEffect(() => {
@@ -30,21 +31,21 @@ export function Viewer() {
   const kind = fileKind(active.path)
 
   return (
-    <aside className="viewer" style={{ width }} aria-label="Visor de archivos">
-      <div className="viewer-resize" role="separator" aria-orientation="vertical" aria-label="Cambiar ancho del visor"
+    <aside className="viewer" style={{ width }} aria-label={t('viewer.label')}>
+      <div className="viewer-resize" role="separator" aria-orientation="vertical" aria-label={t('viewer.resize')}
         onMouseDown={() => { dragging.current = true; document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none' }} />
       <div className="viewer-tabs" role="tablist">
-        {tabs.map(t => (
-          <div key={t.key} className={`viewer-tab${t.key === active.key ? ' on' : ''}`} role="tab" aria-selected={t.key === active.key}>
-            <button className="viewer-tab-name" onClick={() => actions.focusFile(t.key)} title={t.path}>
-              <FileIcon kind={fileKind(t.path)} size={8} />
-              <span className="trunc">{fileName(t.path)}</span>
+        {tabs.map(tab => (
+          <div key={tab.key} className={`viewer-tab${tab.key === active.key ? ' on' : ''}`} role="tab" aria-selected={tab.key === active.key}>
+            <button className="viewer-tab-name" onClick={() => actions.focusFile(tab.key)} title={tab.path}>
+              <FileIcon kind={fileKind(tab.path)} size={8} />
+              <span className="trunc">{fileName(tab.path)}</span>
             </button>
-            <button className="at-icon-btn is-small" aria-label={`Cerrar ${fileName(t.path)}`} onClick={() => actions.closeFile(t.key)}><X size={12} strokeWidth={1.5} /></button>
+            <button className="at-icon-btn is-small" aria-label={t('viewer.closeTab', { name: fileName(tab.path) })} onClick={() => actions.closeFile(tab.key)}><X size={12} strokeWidth={1.5} /></button>
           </div>
         ))}
         <span style={{ flex: 1 }} />
-        <button className="at-icon-btn" aria-label="Cerrar visor" title="Cerrar visor" onClick={() => actions.closeViewer()}><X size={16} strokeWidth={1.5} /></button>
+        <button className="at-icon-btn" aria-label={t('viewer.close')} title={t('viewer.close')} onClick={() => actions.closeViewer()}><X size={16} strokeWidth={1.5} /></button>
       </div>
       <div className="viewer-bar">
         <span className="trunc" style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -52,8 +53,8 @@ export function Viewer() {
           <span className="faint trunc" title={active.path}>{KIND_LABEL[kind]} · {active.path}</span>
         </span>
         <CopyPath path={active.path} />
-        <a className="at-btn at-btn-quiet at-btn-sm" href={fileUrl(active.path, active.profile)} target="_blank" rel="noreferrer">Abrir aparte</a>
-        <a className="at-btn at-btn-quiet at-btn-sm" href={fileUrl(active.path, active.profile, true)} download={fileName(active.path)}>Descargar</a>
+        <a className="at-btn at-btn-quiet at-btn-sm" href={fileUrl(active.path, active.profile)} target="_blank" rel="noreferrer">{t('viewer.openSeparately')}</a>
+        <a className="at-btn at-btn-quiet at-btn-sm" href={fileUrl(active.path, active.profile, true)} download={fileName(active.path)}>{t('viewer.download')}</a>
       </div>
       <div className="viewer-body" key={active.key}>
         <FileView file={active} />
@@ -66,7 +67,7 @@ function CopyPath({ path }: { path: string }) {
   const [done, setDone] = useState(false)
   return (
     <Button size="sm" variant="ghost" onClick={() => { void navigator.clipboard?.writeText(path); setDone(true); setTimeout(() => setDone(false), 1200) }}>
-      {done ? 'Copiada' : 'Copiar ruta'}
+      {done ? t('viewer.copied') : t('viewer.copyPath')}
     </Button>
   )
 }
@@ -80,7 +81,7 @@ function useText(url: string, enabled: boolean) {
     fetch(url).then(async res => {
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `HTTP ${res.status}`)
       const len = Number(res.headers.get('content-length') ?? 0)
-      if (len > TEXT_MAX) throw new Error(`Archivo demasiado grande para previsualizar (${Math.round(len / 1048576)} MB). Descárgalo.`)
+      if (len > TEXT_MAX) throw new Error(t('viewer.tooBig', { mb: Math.round(len / 1048576) }))
       return res.text()
     }).then(text => { if (!cancelled) setState({ text, loading: false }) })
       .catch(e => { if (!cancelled) setState({ error: e instanceof Error ? e.message : String(e), loading: false }) })
@@ -98,13 +99,13 @@ function FileView({ file }: { file: FileRef }) {
   const [zoom, setZoom] = useState(false)
 
   const toggle = (kind === 'html' || kind === 'markdown') && (
-    <div className="seg-toggle viewer-mode" role="group" aria-label="Modo">
-      <button className={mode === 'view' ? 'is-on' : ''} aria-pressed={mode === 'view'} onClick={() => setMode('view')}>Vista</button>
-      <button className={mode === 'source' ? 'is-on' : ''} aria-pressed={mode === 'source'} onClick={() => setMode('source')}>Código</button>
+    <div className="seg-toggle viewer-mode" role="group" aria-label={t('viewer.mode')}>
+      <button className={mode === 'view' ? 'is-on' : ''} aria-pressed={mode === 'view'} onClick={() => setMode('view')}>{t('viewer.view')}</button>
+      <button className={mode === 'source' ? 'is-on' : ''} aria-pressed={mode === 'source'} onClick={() => setMode('source')}>{t('viewer.code')}</button>
     </div>
   )
 
-  if (needsText && loading) return <div className="viewer-msg"><StatusDot status="working" label="Cargando…" /></div>
+  if (needsText && loading) return <div className="viewer-msg"><StatusDot status="working" label={t('viewer.loading')} /></div>
   if (needsText && error) return <div className="viewer-msg error">{error}</div>
 
   switch (kind) {
@@ -112,7 +113,7 @@ function FileView({ file }: { file: FileRef }) {
       return <iframe className="viewer-frame" src={url} title={fileName(file.path)} />
     case 'image':
       return (
-        <div className={`viewer-image${zoom ? ' zoom' : ''}`} onClick={() => setZoom(!zoom)} title={zoom ? 'Ajustar' : 'Tamaño real'}>
+        <div className={`viewer-image${zoom ? ' zoom' : ''}`} onClick={() => setZoom(!zoom)} title={zoom ? t('viewer.fit') : t('viewer.actualSize')}>
           <img src={url} alt={fileName(file.path)} />
         </div>
       )
@@ -136,15 +137,15 @@ function FileView({ file }: { file: FileRef }) {
     case 'code':
     case 'text': {
       let shown = text ?? ''
-      if (file.path.toLowerCase().endsWith('.json')) { try { shown = JSON.stringify(JSON.parse(shown), null, 2) } catch { /* tal cual */ } }
+      if (file.path.toLowerCase().endsWith('.json')) { try { shown = JSON.stringify(JSON.parse(shown), null, 2) } catch { /* leave as is */ } }
       return <Code text={shown} />
     }
     default:
       return (
         <div className="viewer-msg" style={{ flexDirection: 'column', gap: 12 }}>
           <FileIcon kind={kind} size={28} />
-          <div>{kind === 'office' ? 'Los documentos de Office todavía no se previsualizan aquí.' : 'Este tipo de archivo no tiene vista previa.'}</div>
-          <a className="at-btn at-btn-primary at-btn-md" href={fileUrl(file.path, file.profile, true)} download={fileName(file.path)}>Descargar</a>
+          <div>{kind === 'office' ? t('viewer.officeNoPreview') : t('viewer.noPreview')}</div>
+          <a className="at-btn at-btn-primary at-btn-md" href={fileUrl(file.path, file.profile, true)} download={fileName(file.path)}>{t('viewer.download')}</a>
         </div>
       )
   }
@@ -156,7 +157,7 @@ function Code({ text }: { text: string }) {
   return (
     <div className="viewer-code">
       <pre><code>{shown.map((l, i) => <div key={i} className="code-line"><span className="ln">{i + 1}</span><span>{l || ' '}</span></div>)}</code></pre>
-      {lines.length > 5000 && <div className="viewer-msg">Mostrando 5.000 de {lines.length.toLocaleString('es-ES')} líneas.</div>}
+      {lines.length > 5000 && <div className="viewer-msg">{t('viewer.linesTruncated', { n: lines.length.toLocaleString(locale()) })}</div>}
     </div>
   )
 }
@@ -165,14 +166,14 @@ function CsvTable({ text }: { text: string }) {
   const rows = parseCsv(text)
   const [head, ...body] = rows
   const shown = body.slice(0, 2000)
-  if (!head) return <div className="viewer-msg">Tabla vacía.</div>
+  if (!head) return <div className="viewer-msg">{t('viewer.emptyTable')}</div>
   return (
     <div className="viewer-table">
       <table>
         <thead><tr><th className="ln">#</th>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
         <tbody>{shown.map((r, i) => <tr key={i}><td className="ln">{i + 1}</td>{head.map((_, j) => <td key={j}>{r[j] ?? ''}</td>)}</tr>)}</tbody>
       </table>
-      {body.length > shown.length && <div className="viewer-msg">Mostrando 2.000 de {body.length.toLocaleString('es-ES')} filas.</div>}
+      {body.length > shown.length && <div className="viewer-msg">{t('viewer.rowsTruncated', { n: body.length.toLocaleString(locale()) })}</div>}
     </div>
   )
 }

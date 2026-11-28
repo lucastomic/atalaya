@@ -4,12 +4,13 @@ import { setProfileOrder, displayName } from './agents'
 import { notify } from './desktop'
 import { modelLabel } from './models'
 import { parseUserMessage } from './files'
+import { tAll, t, getLang, setLang, type Lang } from './i18n'
 
 export type Status = 'loading' | 'idle' | 'working' | 'approval' | 'done' | 'error'
 
 export interface Profile { name: string; description?: string; display_name?: string; model?: string; is_default?: boolean }
 export interface SessionRow { id: string; title?: string; preview?: string; last_reply?: string; message_count?: number; started_at?: number; last_active_at?: number; running?: boolean; source?: string }
-/** Una conversación de cualquier agente, con su estado según Hermes. */
+/** A conversation from any agent, with its state according to Hermes. */
 export interface Conversation {
   id: string; profile: string; title: string; preview: string; source: string
   startedAt: number; lastActive: number; messageCount: number
@@ -66,10 +67,12 @@ interface State {
   viewer: { tabs: FileRef[]; active: string | null; width: number }
   orphanAsks: Ask[]
   modelOptions: Record<string, ModelProvider[]>
-  /** Archivos soltados fuera de un panel, esperando al panel que los recoja. */
+  /** Files dropped outside a pane, waiting for the pane that picks them up. */
   droppedFiles: { key: string | null; files: File[] } | null
-  /** Nombre para el saludo, de ~/.config/atalaya/config.json. */
+  /** Name for the greeting, from ~/.config/atalaya/config.json. */
   userName: string | null
+  /** UI language (system default, overridable via config.json `language`). */
+  lang: Lang
 }
 
 const STORAGE_KEY = 'atalaya.v1'
@@ -77,7 +80,7 @@ export const MAX_ATTACHMENT = 25 * 1024 * 1024
 const readDataUrl = (f: File) => new Promise<string>((resolve, reject) => {
   const r = new FileReader()
   r.onload = () => resolve(String(r.result))
-  r.onerror = () => reject(r.error ?? new Error('No se pudo leer el archivo'))
+  r.onerror = () => reject(r.error ?? new Error(t('store.readFileError')))
   r.readAsDataURL(f)
 })
 const load = (): Partial<Persisted> => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') } catch { return {} } }
@@ -86,7 +89,7 @@ const saved = load()
 export const useStore = create<State>(() => ({
   conn: 'idle', connError: null, profiles: [], conversations: {}, convLoaded: false, cron: null, panes: [], focused: null,
   launcher: { open: false, replace: false }, switcher: false, theme: saved.theme ?? 'dark', inboxOpen: saved.inboxOpen ?? false, sidebarOpen: saved.sidebarOpen ?? true,
-  viewer: { tabs: [], active: null, width: saved.viewerWidth ?? Math.round(Math.min(760, Math.max(420, (typeof window !== 'undefined' ? window.innerWidth : 1440) * 0.42))) }, orphanAsks: [], modelOptions: {}, droppedFiles: null, userName: null
+  viewer: { tabs: [], active: null, width: saved.viewerWidth ?? Math.round(Math.min(760, Math.max(420, (typeof window !== 'undefined' ? window.innerWidth : 1440) * 0.42))) }, orphanAsks: [], modelOptions: {}, droppedFiles: null, userName: null, lang: getLang()
 }))
 
 const set = useStore.setState
@@ -96,14 +99,14 @@ let gw: Gateway
 function persist() {
   const s = get()
   const data: Persisted = { theme: s.theme, inboxOpen: s.inboxOpen, sidebarOpen: s.sidebarOpen, viewerWidth: s.viewer.width, panes: s.panes.filter(p => p.sessionId).map(p => ({ profile: p.profile, sessionId: p.sessionId!, title: p.title })) }
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)) } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)) } catch { /* no storage */ }
 }
 
 const patchPane = (key: string, fn: (p: Pane) => Partial<Pane>) =>
   set(s => ({ panes: s.panes.map(p => (p.key === key ? { ...p, ...fn(p) } : p)) }))
 const paneBySession = (sid?: string) => (sid ? get().panes.find(p => p.sessionId === sid) : undefined)
 
-function newPane(profile: string, title = 'Nueva sesión'): Pane {
+function newPane(profile: string, title = t('store.newSession')): Pane {
   return { key: uuid(), profile, title, status: 'loading', items: [], asks: [], unread: false, thinking: null, turnHasAssistant: false }
 }
 
@@ -142,9 +145,9 @@ function itemsFromRows(rows: any[]): Item[] {
     }
     else if (row.role === 'assistant') {
       if (text) items.push({ kind: 'assistant', id: uuid(), text, streaming: false })
-      for (const tc of row.tool_calls ?? []) pushTool(items, { id: tc.id ?? uuid(), name: tc.function?.name ?? tc.name ?? 'herramienta', done: true })
+      for (const tc of row.tool_calls ?? []) pushTool(items, { id: tc.id ?? uuid(), name: tc.function?.name ?? tc.name ?? t('store.tool'), done: true })
     } else if (row.role === 'tool') {
-      const name = row.name ?? row.tool_name ?? 'herramienta'
+      const name = row.name ?? row.tool_name ?? t('store.tool')
       const group = items[items.length - 1]
       const existing = group?.kind === 'tools' ? group.tools.find(t => t.name === name && !t.summary) : undefined
       if (existing) existing.summary = text.slice(0, 200)
@@ -164,7 +167,7 @@ function endStreaming(items: Item[]): Item[] {
   return items.map(i => (i.kind === 'assistant' && i.streaming ? { ...i, streaming: false } : i))
 }
 
-// ---------------------------------------------------------------- eventos
+// ---------------------------------------------------------------- events
 
 function onEvent(ev: GatewayEvent) {
   if (ev.type === 'sessions.changed') { scheduleRecents(); return }
@@ -198,7 +201,7 @@ function onEvent(ev: GatewayEvent) {
     case 'tool.start':
       patchPane(pane.key, x => {
         const items = endStreaming(x.items)
-        pushTool(items, { id: p.tool_id ?? uuid(), name: p.name ?? 'herramienta', preview: p.preview ?? p.context ?? undefined, done: false })
+        pushTool(items, { id: p.tool_id ?? uuid(), name: p.name ?? t('store.tool'), preview: p.preview ?? p.context ?? undefined, done: false })
         return { items, status: x.status === 'approval' ? 'approval' : 'working', thinking: null }
       })
       break
@@ -216,20 +219,20 @@ function onEvent(ev: GatewayEvent) {
       patchPane(pane.key, x => {
         let items = endStreaming(x.items).map(i => i.kind === 'tools' ? { ...i, tools: i.tools.map(t => ({ ...t, done: true })) } : i)
         if (!x.turnHasAssistant && finalText) items = [...items, { kind: 'assistant', id: uuid(), text: finalText, streaming: false }]
-        if (failed) items = [...items, { kind: 'notice', id: uuid(), text: p.error ?? p.failure_reason ?? 'El turno terminó con error', tone: 'error' }]
-        if (interrupted) items = [...items, { kind: 'notice', id: uuid(), text: 'Interrumpido', tone: 'info' }]
+        if (failed) items = [...items, { kind: 'notice', id: uuid(), text: p.error ?? p.failure_reason ?? t('store.turnError'), tone: 'error' }]
+        if (interrupted) items = [...items, { kind: 'notice', id: uuid(), text: t('store.interrupted'), tone: 'info' }]
         return { items, status: failed ? 'error' : x.asks.length ? 'approval' : 'done', thinking: null, unread: !focused, model: p.usage?.model ?? x.model }
       })
       if (focused) markRead(pane)
       {
         const agent = displayName(pane.profile, get().profiles.find(x => x.name === pane.profile)?.display_name)
         const body = (finalText || '').replace(/^\s*MEDIA:.*$/gm, '').replace(/[#*`_>]/g, '').trim().slice(0, 140)
-        void notify(failed ? `${agent}: el turno terminó con error` : `${agent} ha respondido`, body || pane.title)
+        void notify(failed ? t('store.notify.turnError', { agent }) : t('store.notify.replied', { agent }), body || pane.title)
       }
       break
     }
     case 'error':
-      patchPane(pane.key, x => ({ status: 'error', thinking: null, items: [...endStreaming(x.items), { kind: 'notice', id: uuid(), text: p.message ?? 'Error', tone: 'error' }] }))
+      patchPane(pane.key, x => ({ status: 'error', thinking: null, items: [...endStreaming(x.items), { kind: 'notice', id: uuid(), text: p.message ?? t('store.error'), tone: 'error' }] }))
       break
     case 'session.info':
     case 'session.title':
@@ -245,7 +248,7 @@ function onServerRequest(r: ServerRequest) {
   const pane = paneBySession(r.params?.session_id)
   const supported = ['approval', 'clarify', 'sudo', 'secret']
   if (!supported.includes(r.method)) {
-    // Peticiones de escritorio (theme.pick, window.read…) que esta interfaz no implementa: rechazar con valor vacío.
+    // Desktop requests (theme.pick, window.read…) this UI does not implement: reject with an empty value.
     gw.respond(r.id, r.method === 'clarify' ? {} : { value: '' })
     return
   }
@@ -253,9 +256,9 @@ function onServerRequest(r: ServerRequest) {
   {
     const agent = displayName(pane.profile, get().profiles.find(p => p.name === pane.profile)?.display_name)
     const p = r.params ?? {}
-    if (r.method === 'approval') void notify(`${agent} te necesita`, p.description || p.command || `${agent} quiere ejecutar un comando en la VPS.`)
-    else if (r.method === 'clarify') void notify(`${agent} tiene una pregunta`, p.questions?.[0]?.question)
-    else void notify(`${agent} te necesita`, r.method === 'secret' ? `Necesita ${p.env_var ?? 'un secreto'}.` : 'Pide la contraseña de sudo.')
+    if (r.method === 'approval') void notify(t('store.notify.needsYou', { agent }), p.description || p.command || t('store.notify.approvalBody', { agent }))
+    else if (r.method === 'clarify') void notify(t('store.notify.question', { agent }), p.questions?.[0]?.question)
+    else void notify(t('store.notify.needsYou', { agent }), r.method === 'secret' ? t('store.notify.secret', { name: p.env_var ?? t('store.notify.aSecret') }) : t('store.notify.sudo'))
   }
   patchPane(pane.key, x => ({ asks: [...x.asks.filter(a => a.rpcId !== r.id), { ...ask, profile: x.profile }], status: 'approval', unread: get().focused !== x.key }))
 }
@@ -272,7 +275,7 @@ function dropAsk(id: unknown) {
   }))
 }
 
-// ---------------------------------------------------------------- datos
+// ---------------------------------------------------------------- data
 
 async function loadProfiles() {
   const r = await gw.call<{ profiles: Profile[] }>('profiles.list')
@@ -282,10 +285,10 @@ async function loadProfiles() {
   return profiles
 }
 
-// Conversaciones: el endpoint HTTP de la barra lateral de Hermes (≈0,4 s por perfil) a través del puente.
+// Conversations: the Hermes sidebar HTTP endpoint (~0.4 s per profile) through the bridge.
 async function fetchConversations(profile: string, limit = 30): Promise<Conversation[]> {
   const res = await fetch(`/api/hermes/conversations?profile=${encodeURIComponent(profile)}&limit=${limit}`)
-  if (!res.ok) throw new Error(`conversaciones ${profile}: ${res.status}`)
+  if (!res.ok) throw new Error(t('store.conversationsError', { profile, status: res.status }))
   const data = await res.json()
   return (data.sessions ?? []).filter((r: any) => !r.parent_session_id && !r.archived).map((r: any): Conversation => ({
     id: r.id, profile, title: r.title ?? '', preview: r.preview ?? '', source: r.source ?? '',
@@ -297,10 +300,10 @@ async function fetchConversations(profile: string, limit = 30): Promise<Conversa
 async function loadConversations(profiles = get().profiles) {
   const queue = [...profiles]
   const results = new Map<string, Conversation[]>()
-  // 4 a la vez: el gateway responde rápido y así la lista entera tarda ~1-2 s.
+  // 4 at a time: the gateway is fast, so the whole list takes ~1-2 s.
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let p = queue.shift(); p; p = queue.shift()) {
-      try { results.set(p.name, await fetchConversations(p.name)) } catch { /* se queda lo que hubiera */ }
+      try { results.set(p.name, await fetchConversations(p.name)) } catch { /* keep whatever was there */ }
     }
   }))
   set(s => {
@@ -313,21 +316,21 @@ async function loadConversations(profiles = get().profiles) {
       conversations, convLoaded: true,
       panes: s.panes.map(p => {
         const c = p.sessionId ? conversations[p.sessionId] : undefined
-        return c?.title && (p.title === 'Nueva sesión' || p.title === 'Sesión') ? { ...p, title: c.title } : p
+        return c?.title && (tAll('store.newSession').includes(p.title) || tAll('store.session').includes(p.title)) ? { ...p, title: c.title } : p
       })
     }
   })
   persist()
 }
 
-/** Qué conversaciones están trabajando ahora mismo (lista "viva" del gateway, con `running`). */
+/** Which conversations are working right now (the gateway "live" list, with `running`). */
 async function loadLive(profiles = get().profiles) {
   const running = new Set<string>()
   for (const p of profiles) {
     try {
       const r = await gw.call<{ sessions: { id: string; running?: boolean }[] }>('session.list', { profile: p.name, limit: 50 }, 10000)
       for (const row of r.sessions ?? []) if (row.running) running.add(row.id)
-    } catch { /* sin conexión: lo intentamos en la siguiente vuelta */ }
+    } catch { /* offline: retry on the next round */ }
   }
   set(s => {
     const conversations = { ...s.conversations }
@@ -349,7 +352,7 @@ function scheduleRecents() {
   recentsTimer = setTimeout(() => { void refreshAll() }, 3000)
 }
 
-/** Marca la conversación como leída en Hermes (lo mismo que hace el Desktop al abrirla). */
+/** Marks the conversation as read in Hermes (same as the Desktop does when opening it). */
 function markRead(pane: Pane | undefined) {
   if (!pane?.sessionId) return
   const sid = pane.sessionId
@@ -365,9 +368,9 @@ async function loadCron(profiles = get().profiles) {
     try {
       const r = await gw.call<{ jobs?: any[] }>('cron.manage', { profile: p.name, action: 'list' })
       for (const j of r.jobs ?? []) all.push({ ...j, profile: p.name })
-    } catch { /* perfil sin cron o método no disponible */ }
+    } catch { /* profile without cron or method unavailable */ }
   }))
-  // Un cron global puede aparecer en varios perfiles: deduplicar por id.
+  // A global cron can show up in several profiles: dedupe by id.
   const seen = new Set<string>()
   set({ cron: all.filter(j => (seen.has(j.job_id) ? false : (seen.add(j.job_id), true))) })
 }
@@ -393,10 +396,10 @@ async function attach(pane: Pane, sessionId: string) {
 
 async function detach(pane: Pane) {
   if (!pane.sessionId || !pane.subscriptionId || get().conn !== 'open') return
-  try { await gw.call('session.detach', { session_id: pane.sessionId, profile: pane.profile, subscription_id: pane.subscriptionId }, 5000) } catch { /* da igual */ }
+  try { await gw.call('session.detach', { session_id: pane.sessionId, profile: pane.profile, subscription_id: pane.subscriptionId }, 5000) } catch { /* ignore */ }
 }
 
-// ---------------------------------------------------------------- acciones públicas
+// ---------------------------------------------------------------- public actions
 
 export const actions = {
   init() {
@@ -410,7 +413,7 @@ export const actions = {
         const profiles = await loadProfiles()
         const s = get()
         if (!s.panes.length && saved.panes?.length) {
-          // Primera conexión: reabrir los paneles de la última vez.
+          // First connection: reopen the panes from last time.
           for (const sp of saved.panes) {
             if (!profiles.some(p => p.name === sp.profile)) continue
             const pane = newPane(sp.profile, sp.title)
@@ -418,7 +421,7 @@ export const actions = {
             void attach(pane, sp.sessionId)
           }
         } else {
-          // Reconexión: volver a suscribirse a los paneles abiertos.
+          // Reconnection: resubscribe to the open panes.
           for (const pane of s.panes) if (pane.sessionId) void attach(pane, pane.sessionId)
         }
         void refreshAll()
@@ -428,7 +431,11 @@ export const actions = {
       }
     }
     gw.connect()
-    fetch('/api/hermes/config').then(r => r.json()).then(c => set({ userName: typeof c?.name === 'string' && c.name.trim() ? c.name.trim() : null })).catch(() => {})
+    fetch('/api/hermes/config').then(r => r.json()).then(c => {
+      set({ userName: typeof c?.name === 'string' && c.name.trim() ? c.name.trim() : null })
+      setLang(c?.language)
+      set({ lang: getLang() })
+    }).catch(() => {})
     setInterval(() => { void refreshAll() }, 20000)
     setInterval(() => { void loadCron() }, 120000)
   },
@@ -449,16 +456,16 @@ export const actions = {
   openExisting(profile: string, row: { id: string; title?: string }, replace = false) {
     const already = get().panes.find(p => p.sessionId === row.id)
     if (already) { set({ switcher: false }); actions.focus(already.key); return }
-    const pane = newPane(profile, row.title || 'Sin título')
+    const pane = newPane(profile, row.title || t('store.untitled'))
     addPane(pane, replace)
     set({ switcher: false })
     void attach(pane, row.id)
   },
 
   /**
-   * Envía un mensaje con adjuntos opcionales.
-   * - Imágenes: se suben (`/api/chat/image-upload` vía el puente) y viajan en `prompt.submit` como attachments.
-   * - Otros archivos: `file.attach` los copia al espacio de la sesión y su referencia `@file:` va en el texto.
+   * Sends a message with optional attachments.
+   * - Images: uploaded (`/api/chat/image-upload` via the bridge) and sent in `prompt.submit` as attachments.
+   * - Other files: `file.attach` copies them into the session workspace and their `@file:` reference goes in the text.
    */
   async send(key: string, text: string, files: File[] = []) {
     const pane = get().panes.find(p => p.key === key)
@@ -473,32 +480,32 @@ export const actions = {
       const images: { path: string; mime: string }[] = []
       const refs: string[] = []
       for (const [i, f] of files.entries()) {
-        if (f.size > MAX_ATTACHMENT) throw new Error(`${f.name} pesa más de ${MAX_ATTACHMENT / 1048576} MB`)
+        if (f.size > MAX_ATTACHMENT) throw new Error(t('store.fileTooLarge', { name: f.name, n: MAX_ATTACHMENT / 1048576 }))
         const dataUrl = (await readDataUrl(f)).replace(/^data:;/, 'data:application/octet-stream;')
         if (f.type.startsWith('image/')) {
           const res = await fetch('/api/hermes/image-upload', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile: pane.profile, data_url: dataUrl, filename: f.name }) })
           const body = await res.json().catch(() => ({}))
-          if (!res.ok || !body.path) throw new Error(`No se pudo subir ${f.name}: ${body.error ?? res.status}`)
+          if (!res.ok || !body.path) throw new Error(t('store.uploadError', { name: f.name, error: body.error ?? res.status }))
           images.push({ path: body.path, mime: body.mime ?? f.type })
           setPath(i, body.path)
         } else {
           const r = await gw.call<any>('file.attach', { session_id: pane.sessionId, profile: pane.profile, data_url: dataUrl, name: f.name }, 300000)
-          if (!r?.attached || !r.ref_text) throw new Error(`No se pudo adjuntar ${f.name}`)
+          if (!r?.attached || !r.ref_text) throw new Error(t('store.attachError', { name: f.name }))
           refs.push(r.ref_text)
           if (r.path) setPath(i, r.path)
         }
       }
-      const finalText = [refs.join('\n'), text.trim()].filter(Boolean).join('\n\n') || (images.length ? '¿Qué ves en esta imagen?' : '')
+      const finalText = [refs.join('\n'), text.trim()].filter(Boolean).join('\n\n') || (images.length ? t('store.imagePrompt') : '')
       await gw.call('prompt.submit', { session_id: pane.sessionId, profile: pane.profile, text: finalText, input_id: uuid(), ...(images.length ? { attachments: images } : {}) })
     } catch (e) {
-      patchPane(key, x => ({ status: 'error', items: [...x.items, { kind: 'notice', id: uuid(), text: `No se pudo enviar: ${e instanceof Error ? e.message : e}`, tone: 'error' }] }))
+      patchPane(key, x => ({ status: 'error', items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.sendError', { error: e instanceof Error ? e.message : String(e) }), tone: 'error' }] }))
     }
   },
 
   async interrupt(key: string) {
     const pane = get().panes.find(p => p.key === key)
     if (!pane?.sessionId) return
-    try { await gw.call('session.interrupt', { session_id: pane.sessionId, profile: pane.profile }) } catch { /* ya terminó */ }
+    try { await gw.call('session.interrupt', { session_id: pane.sessionId, profile: pane.profile }) } catch { /* already finished */ }
   },
 
   close(key: string) {
@@ -526,7 +533,7 @@ export const actions = {
     patchPane(key, () => ({ unread: false }))
   },
 
-  /** Modelos disponibles para un perfil (`model.options`, ~1,5 s; se cachea). */
+  /** Models available for a profile (`model.options`, ~1.5 s; cached). */
   async loadModelOptions(profile: string, refresh = false) {
     if (get().modelOptions[profile] && !refresh) return
     try {
@@ -535,18 +542,18 @@ export const actions = {
         .filter(p => p.authenticated !== false && (p.models ?? []).length)
         .map(p => ({ slug: p.slug, name: p.name ?? p.slug, models: (p.models ?? []).map((m: any) => (typeof m === 'string' ? m : m.id ?? m.name)), is_current: p.is_current }))
       set(s => ({ modelOptions: { ...s.modelOptions, [profile]: providers } }))
-    } catch { /* se reintenta al abrir el selector */ }
+    } catch { /* retried when the picker opens */ }
   },
 
   /**
-   * Cambia el modelo SOLO de esta sesión (`session.mutate` operación `model`; nunca toca config.yaml).
-   * En conversaciones largas pide confirmación antes: el siguiente mensaje relee todo sin caché.
+   * Changes the model for THIS session only (`session.mutate` operation `model`; never touches config.yaml).
+   * In long conversations it asks for confirmation first: the next message rereads everything without cache.
    */
   async setModel(key: string, model: string, provider: string, confirmed = false) {
     const pane = get().panes.find(p => p.key === key)
     if (!pane?.sessionId || (pane.model === model && pane.provider === provider)) return
     if (!confirmed && pane.items.length > 20) {
-      patchPane(key, () => ({ modelConfirm: { model, provider, message: 'Cambiar de modelo en una conversación larga hace que el siguiente mensaje relea toda la conversación sin descuento de caché. Después todo vuelve a la normalidad.' } }))
+      patchPane(key, () => ({ modelConfirm: { model, provider, message: t('store.modelConfirmLong') } }))
       return
     }
     const token = pane.modelConfirm?.token
@@ -566,18 +573,18 @@ export const actions = {
       let r: any
       try { r = await send(current) } catch { r = await send(await refresh()) }
       if (r?.confirm_required) {
-        patchPane(key, () => ({ modelConfirm: { model, provider, message: r.confirm_message ?? 'Este cambio de modelo necesita confirmación.', token: r.confirm ?? r.confirm_token } }))
+        patchPane(key, () => ({ modelConfirm: { model, provider, message: r.confirm_message ?? t('store.modelConfirmNeeded'), token: r.confirm ?? r.confirm_token } }))
         return
       }
       patchPane(key, x => ({
         model: r?.model ?? model, provider: r?.provider ?? provider, revision: r?.revision ?? x.revision, generation: r?.execution_generation ?? x.generation,
-        items: [...x.items, { kind: 'notice', id: uuid(), text: `Modelo cambiado a ${modelLabel(r?.model ?? model)}. Solo afecta a esta sesión.`, tone: 'info' }]
+        items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.modelChanged', { model: modelLabel(r?.model ?? model) }), tone: 'info' }]
       }))
     } catch (e) {
-      patchPane(key, x => ({ items: [...x.items, { kind: 'notice', id: uuid(), text: `No se pudo cambiar el modelo: ${e instanceof Error ? e.message : e}`, tone: 'error' }] }))
+      patchPane(key, x => ({ items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.modelChangeError', { error: e instanceof Error ? e.message : String(e) }), tone: 'error' }] }))
     }
   },
-  /** Archivos soltados en la ventana fuera de un panel: van al panel activo, o se abre ⌘N si no hay ninguno. */
+  /** Files dropped on the window outside a pane: go to the active pane, or open ⌘N if there is none. */
   dropFiles(files: File[]) {
     if (!files.length) return
     const s = get()
@@ -602,7 +609,7 @@ export const actions = {
   toggleInbox(open?: boolean) { set(s => ({ inboxOpen: open ?? !s.inboxOpen })); persist() },
   toggleSidebar(open?: boolean) { set(s => ({ sidebarOpen: open ?? !s.sidebarOpen })); persist() },
 
-  /** Abre un archivo en el visor de la derecha (si ya estaba abierto, lo enfoca). */
+  /** Opens a file in the right-hand viewer (focuses it if already open). */
   openFile(path: string, profile?: string) {
     set(s => {
       const existing = s.viewer.tabs.find(t => t.path === path)

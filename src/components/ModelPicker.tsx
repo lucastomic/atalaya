@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { actions, useStore, type Pane } from '../lib/store'
 import { modelLabel } from '../lib/models'
+import { t } from '../lib/i18n'
 
-/** Selector de modelo de la sesión, en la caja de escritura. Cambia solo esta sesión. */
+/** Session model picker, in the composer. Only changes this session. */
 export function ModelPicker({ pane }: { pane: Pane }) {
   const providers = useStore(s => s.modelOptions[pane.profile])
   const [open, setOpen] = useState(false)
@@ -20,9 +21,9 @@ export function ModelPicker({ pane }: { pane: Pane }) {
   }, [open, pane.profile])
 
   const flat = useMemo(() => {
-    const t = q.trim().toLowerCase()
+    const s = q.trim().toLowerCase()
     return (providers ?? []).flatMap(p => p.models
-      .filter(m => !t || m.toLowerCase().includes(t) || modelLabel(m).toLowerCase().includes(t) || p.name.toLowerCase().includes(t))
+      .filter(m => !s || m.toLowerCase().includes(s) || modelLabel(m).toLowerCase().includes(s) || p.name.toLowerCase().includes(s))
       .map(m => ({ provider: p, model: m })))
   }, [providers, q])
 
@@ -39,16 +40,16 @@ export function ModelPicker({ pane }: { pane: Pane }) {
   return (
     <div className="model-picker" ref={root}>
       <button type="button" className="model-btn" disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
-        title={disabled && pane.status === 'working' ? 'Espera a que termine para cambiar de modelo' : 'Cambiar el modelo de esta sesión'}
+        title={disabled && pane.status === 'working' ? t('model.waitToChange') : t('model.changeTitle')}
         onClick={() => { setOpen(!open); setSel(0) }}>
-        <span>{modelLabel(pane.model) || 'Modelo'}</span>
+        <span>{modelLabel(pane.model) || t('model.model')}</span>
         <ChevronDown size={12} strokeWidth={1.5} />
       </button>
       {open && (
-        <div className="model-menu" role="dialog" aria-label="Elegir modelo">
+        <div className="model-menu" role="dialog" aria-label={t('model.choose')}>
           <label className="model-search">
             <Search size={14} strokeWidth={1.5} />
-            <input autoFocus value={q} placeholder="Buscar modelo" aria-label="Buscar modelo"
+            <input autoFocus value={q} placeholder={t('model.search')} aria-label={t('model.search')}
               onChange={e => { setQ(e.target.value); setSel(0) }}
               onKeyDown={e => {
                 if (e.key === 'ArrowDown') { e.preventDefault(); setSel(Math.min(sel + 1, flat.length - 1)) }
@@ -58,8 +59,8 @@ export function ModelPicker({ pane }: { pane: Pane }) {
               }} />
           </label>
           <div className="model-list" role="listbox">
-            {!providers && <div className="model-empty">Cargando modelos…</div>}
-            {providers && flat.length === 0 && <div className="model-empty">Ningún modelo coincide.</div>}
+            {!providers && <div className="model-empty">{t('model.loading')}</div>}
+            {providers && flat.length === 0 && <div className="model-empty">{t('model.noMatch')}</div>}
             {flat.map((it, i) => {
               const header = it.provider.slug !== lastProvider ? (lastProvider = it.provider.slug, <div key={`h-${it.provider.slug}`} className="model-group at-label">{it.provider.name}</div>) : null
               const current = it.model === pane.model && (!pane.provider || it.provider.slug === pane.provider)
@@ -72,7 +73,7 @@ export function ModelPicker({ pane }: { pane: Pane }) {
                 </button>]
             })}
           </div>
-          <div className="model-foot">Solo cambia esta sesión. El modelo por defecto del agente no se toca.</div>
+          <div className="model-foot">{t('model.foot')}</div>
         </div>
       )}
     </div>

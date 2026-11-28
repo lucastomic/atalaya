@@ -1,29 +1,32 @@
-# Contribuir a Atalaya
+# Contributing to Atalaya
 
-Gracias por echar una mano. Atalaya es pequeña a propósito: una interfaz sencilla para trabajar con varios agentes de Hermes a la vez. Antes de proponer algo, piensa si quita pasos o si añade ruido.
+**English** · [Español](CONTRIBUTING.es.md)
 
-## Antes de empezar
+Thanks for helping out. Atalaya is small on purpose: a simple interface for working with several Hermes agents at once. Before you propose something, ask whether it removes steps or adds noise.
 
-1. Abre un *issue* para cualquier cambio que no sea pequeño, y cuenta qué problema resuelve.
-2. Sigue el sistema de diseño de [`docs/design-system`](docs/design-system/README.md). Sobre todo:
-   - `fuego` (naranja) solo significa "un agente te necesita".
-   - Los estados se llaman siempre **Trabajando**, **Te necesita**, **Respuesta nueva** y **Lista**.
-   - Textos en español, tuteando, sin exclamaciones ni emoji.
-3. No dependas de detalles internos de Hermes que no estén en su protocolo. Si tienes que hacerlo, documéntalo en la tabla de protocolo del README.
+## Before you start
 
-## Puesta en marcha
+1. Open an issue for any change that isn't small, and explain the problem it solves.
+2. Follow the design system in [`docs/design-system`](docs/design-system/README.md). Above all:
+   - `fuego` (orange) only means "an agent needs you".
+   - UI copy exists in English and Spanish, in `src/i18n/<area>.ts`. Every key needs both languages.
+   - English uses sentence case, with no exclamation marks or emoji. Spanish uses the informal *tú*, with no exclamation marks or emoji.
+   - The states are always called **Working**, **Needs you**, **New reply** and **Ready** in English, and **Trabajando**, **Te necesita**, **Respuesta nueva** and **Lista** in Spanish.
+3. Don't rely on Hermes internals that aren't part of its protocol. If you have to, document it in the protocol table in the README.
+
+## Getting set up
 
 ```bash
 npm install
-npm run dev          # puente + interfaz en http://127.0.0.1:5173
-npm run typecheck    # antes de abrir un pull request
+npm run dev          # bridge + UI at http://127.0.0.1:5173
+npm run typecheck    # before opening a pull request
 ```
 
-Necesitas un Hermes al que llegues por SSH; configúralo en `~/.config/atalaya/config.json` (ver el README).
+You need a Hermes server you can reach over SSH. Configure it in `~/.config/atalaya/config.json` (see the [README](README.md)).
 
 ## Pull requests
 
-- Un cambio por *pull request*, con una descripción corta de qué cambia y cómo lo has probado.
-- `npm run typecheck` debe pasar.
-- Si cambias la interfaz, adjunta una captura.
-- Nunca subas tickets, claves ni datos de tus sesiones de Hermes.
+- One change per pull request, with a short description of what changes and how you tested it.
+- `npm run typecheck` must pass.
+- If you change the interface, attach a screenshot.
+- Never commit tickets, keys or data from your Hermes sessions.

@@ -1,5 +1,5 @@
-/* Atalaya — disposición de la app. Todos los valores salen de design/tokens.css;
-   los componentes del sistema (at-*) están en design/components.css. */
+/* Atalaya — app layout. All values come from design/tokens.css;
+   design system components (at-*) live in design/components.css. */
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -14,7 +14,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 .at-label { text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-/* Botón de icono (Lucide 16px, trazo 1,5): ink-muted que pasa a ink. */
+/* Icon button (Lucide 16px, 1.5 stroke): ink-muted turning ink. */
 .at-icon-btn { width: 28px; height: 28px; flex: none; display: inline-grid; place-items: center; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); cursor: pointer; }
 .at-icon-btn:hover { color: var(--ink); background: var(--surface-sunken); }
 .at-icon-btn.is-small { width: 20px; height: 20px; }
@@ -25,7 +25,7 @@ a.at-btn { text-decoration: none; }
 
 .app { position: relative; height: 100vh; display: flex; background: var(--surface); color: var(--ink); overflow: hidden; }
 
-/* ---------- barra izquierda: conversaciones */
+/* ---------- left sidebar: conversations */
 .side { width: 320px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--surface-sunken); border-right: var(--border-hairline) solid var(--line); }
 .side-brand { display: flex; align-items: center; gap: var(--space-2); height: 52px; padding: 0 var(--space-2) 0 var(--space-4); flex: none; }
 .side-word { font-weight: 600; font-size: 16px; letter-spacing: -0.03em; }
@@ -44,7 +44,7 @@ a.at-btn { text-decoration: none; }
 .side-list { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--space-2) var(--space-3); display: flex; flex-direction: column; }
 .side-empty { padding: var(--space-4); color: var(--ink-muted); font: var(--text-small); }
 
-/* ---------- barra superior: chips de agentes */
+/* ---------- top bar: agent chips */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .top { height: 52px; flex: none; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border-bottom: var(--border-hairline) solid var(--line); }
 .chips { flex: 1; min-width: 0; display: flex; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; padding: 2px; }
@@ -62,7 +62,7 @@ a.at-btn { text-decoration: none; }
 .count-fuego { background: var(--fuego); color: var(--on-fuego); }
 .count-neutral { background: var(--surface-sunken); color: var(--ink); border: var(--border-hairline) solid var(--line-strong); }
 
-/* ---------- cuerpo */
+/* ---------- body */
 .body { flex: 1; min-height: 0; display: flex; }
 .home { flex: 1; display: flex; align-items: center; padding: var(--space-8); }
 .home .at-greeting { max-width: 640px; margin: 0 auto; width: 100%; padding: 0; }
@@ -131,7 +131,7 @@ a.at-btn { text-decoration: none; }
 .composer-send:disabled { opacity: .3; cursor: default; }
 .composer-stop { width: 28px; height: 28px; border-radius: var(--radius-md); border: var(--border-hairline) solid var(--line-control); background: var(--surface-raised); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 
-/* ---------- selector de modelo */
+/* ---------- model picker */
 .model-picker { position: relative; }
 .model-btn { height: 24px; display: inline-flex; align-items: center; gap: 4px; padding: 0 var(--space-2); border: var(--border-hairline) solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); cursor: pointer; font: var(--text-small); }
 .model-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--line-control); }
@@ -169,7 +169,7 @@ a.at-btn { text-decoration: none; }
 .md blockquote { margin: 0 0 var(--space-3); padding-left: var(--space-3); border-left: 2px solid var(--line-strong); color: var(--ink-muted); }
 .md hr { border: 0; border-top: var(--border-hairline) solid var(--line); }
 
-/* ---------- adjuntos */
+/* ---------- attachments */
 .file-link { display: inline; border: 0; background: none; padding: 0; color: var(--vigia); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--vigia) 45%, transparent); text-underline-offset: 2px; }
 .file-link code { color: inherit; }
 .inline-img { max-width: 100%; max-height: 320px; border-radius: var(--radius-md); border: var(--border-hairline) solid var(--line); cursor: zoom-in; }
@@ -184,7 +184,7 @@ a.at-btn { text-decoration: none; }
 .att-open { font: var(--text-small); color: var(--ink-muted); border: var(--border-hairline) solid var(--line-control); border-radius: var(--radius-md); padding: 2px var(--space-2); }
 .file-icon { flex: none; display: grid; place-items: end center; padding-bottom: 3px; border-radius: var(--radius-sm); background: var(--surface); border: var(--border-hairline) solid var(--line-control); font: 600 8px/1 var(--font-mono); color: var(--ink-muted); }
 
-/* ---------- bandeja */
+/* ---------- inbox */
 .inbox { width: 320px; flex: none; overflow: auto; border-left: var(--border-hairline) solid var(--line); background: var(--surface-sunken); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-6); }
 .inbox-title { margin: 0; }
 .inbox-section { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -203,7 +203,7 @@ a.at-btn { text-decoration: none; }
 .cron-next { font: var(--text-kbd); color: var(--ink-muted); font-variant-numeric: tabular-nums; flex: none; }
 .cron-fail { font: var(--text-label); text-transform: uppercase; color: var(--peligro); flex: none; }
 
-/* ---------- paletas ⌘N / ⌘K */
+/* ---------- ⌘N / ⌘K palettes */
 .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--surface-sunken) 55%, transparent); display: flex; justify-content: center; align-items: flex-start; padding: 112px var(--space-4) var(--space-4); z-index: 10; }
 .palette { width: 520px; }
 .palette-wide { width: 620px; }
@@ -221,7 +221,7 @@ a.at-btn { text-decoration: none; }
 .palette-foot { display: flex; gap: var(--space-4); flex-wrap: wrap; padding: var(--space-2) var(--space-4); border-top: var(--border-hairline) solid var(--line); font: var(--text-small); color: var(--ink-muted); }
 .palette-foot > span { display: inline-flex; align-items: center; gap: var(--space-1); }
 
-/* ---------- visor de archivos */
+/* ---------- file viewer */
 .viewer { position: relative; flex: none; min-width: 340px; display: flex; flex-direction: column; border-left: var(--border-hairline) solid var(--line); background: var(--surface); min-height: 0; }
 .viewer-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 2; }
 .viewer-resize:hover { background: color-mix(in srgb, var(--vigia) 30%, transparent); }
@@ -259,11 +259,11 @@ a.at-btn { text-decoration: none; }
 .viewer-msg { display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-6); color: var(--ink-muted); text-align: center; flex: 1; }
 .viewer-msg.error { color: var(--peligro); }
 
-/* ---------- aviso de conexión */
+/* ---------- connection notice */
 .banner { position: absolute; left: 50%; top: var(--space-3); transform: translateX(-50%); z-index: 20; padding: var(--space-2) var(--space-4); border-radius: var(--radius-lg); border: var(--border-hairline) solid var(--line-strong); background: var(--surface-raised); box-shadow: var(--shadow-pop); font: var(--text-small); max-width: 80vw; }
 .banner.is-error { color: var(--peligro); border-color: var(--peligro); }
 
-/* ---------- app de escritorio: semáforos de macOS sobre la barra (title bar overlay) */
+/* ---------- desktop app: macOS traffic lights over the bar (title bar overlay) */
 .is-desktop .side-brand { padding-left: 84px; }
 .is-desktop .app:not(:has(.side)) .top { padding-left: 84px; }
 .is-desktop .side-brand, .is-desktop .top { -webkit-user-select: none; user-select: none; }

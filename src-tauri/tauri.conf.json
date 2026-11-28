@@ -18,7 +18,7 @@
     "active": true,
     "targets": ["app", "dmg"],
     "category": "Productivity",
-    "shortDescription": "Todos tus agentes de Hermes, a la vista.",
+    "shortDescription": "All your Hermes agents in one window.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.png"],
     "externalBin": ["binaries/atalaya-bridge"],
     "resources": { "../dist/": "dist/" },

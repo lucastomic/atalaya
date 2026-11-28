@@ -10,6 +10,7 @@ import { InboxRail } from './components/InboxRail'
 import { Viewer } from './components/Viewer'
 import { AgentChip, Button, Greeting, Mark, type Status } from './ui/ds'
 import { isDesktop, setDockBadge } from './lib/desktop'
+import { t, tn } from './lib/i18n'
 
 const cols = (n: number) => (n <= 1 ? 1 : n <= 4 ? 2 : 3)
 const RANK: Record<Status, number> = { needs: 4, working: 3, error: 2, new: 1, ready: 0 }
@@ -29,6 +30,7 @@ export function App() {
   const conversations = useStore(s => s.conversations)
   const orphan = useStore(s => s.orphanAsks.length)
   const userName = useStore(s => s.userName)
+  const lang = useStore(s => s.lang)
   const keys = paneKeys ? paneKeys.split('|') : []
 
   const working = panes.filter(p => p.status === 'working').length + Object.values(conversations).filter(c => c.running && !panes.some(p => p.sessionId === c.id)).length
@@ -37,11 +39,12 @@ export function App() {
 
   useEffect(() => { actions.init() }, [])
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
   useEffect(() => { if (isDesktop()) document.documentElement.classList.add('is-desktop') }, [])
-  // Dock: lo que te espera manda; si no hay nada, las respuestas sin leer.
+  // Dock: what needs you wins; otherwise, unread replies.
   useEffect(() => { setDockBadge(needs || unread) }, [needs, unread])
 
-  // Soltar archivos en cualquier parte de la ventana: nunca dejar que el navegador abra el archivo.
+  // Dropping files anywhere in the window: never let the browser open the file.
   useEffect(() => {
     const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')
     const over = (e: DragEvent) => { if (hasFiles(e)) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy' } }
@@ -69,7 +72,7 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    document.title = needs ? `(${needs}) Atalaya` : working ? `Atalaya · ${working} trabajando` : 'Atalaya'
+    document.title = needs ? `(${needs}) Atalaya` : working ? t('app.titleWorking', { n: working }) : 'Atalaya'
   }, [needs, working])
 
   const agentStatus = (name: string): Status | undefined => {
@@ -78,36 +81,36 @@ export function App() {
     return best
   }
 
-  const workingText = working ? `${working} ${working === 1 ? 'agente trabajando' : 'agentes trabajando'}` : ''
-  const needsText = needs ? `${needs} te ${needs === 1 ? 'necesita' : 'necesitan'}` : ''
+  const workingText = working ? tn('app.working', working) : ''
+  const needsText = needs ? tn('app.needs', needs) : ''
 
   return (
-    <div className="app">
+    <div className="app" key={lang}>
       {sidebarOpen && <Sidebar />}
       <div className="main">
         <header className="top" data-tauri-drag-region>
           {!sidebarOpen && <>
-            <button className="at-icon-btn" onClick={() => actions.toggleSidebar(true)} aria-label="Mostrar barra lateral" title="Mostrar barra lateral (⌘B)"><PanelLeftOpen size={16} strokeWidth={1.5} /></button>
+            <button className="at-icon-btn" onClick={() => actions.toggleSidebar(true)} aria-label={t('app.showSidebar')} title={t('app.showSidebarTitle')}><PanelLeftOpen size={16} strokeWidth={1.5} /></button>
             <Mark size={18} />
           </>}
-          <div className="chips" data-tauri-drag-region role="toolbar" aria-label="Agentes: un clic abre una sesión nueva">
+          <div className="chips" data-tauri-drag-region role="toolbar" aria-label={t('app.agentsToolbar')}>
             {profiles.map(p => (
               <AgentChip key={p.name} name={displayName(p.name, p.display_name)} orb={orbOf(p.name)} status={agentStatus(p.name)}
                 count={panes.filter(x => x.profile === p.name).length}
-                title={`${displayName(p.name, p.display_name)} — ${shortRole(p.description)}\nClic: nueva sesión`} onClick={() => actions.openNew(p.name)} />
+                title={t('app.chipTitle', { name: displayName(p.name, p.display_name), role: shortRole(p.description) })} onClick={() => actions.openNew(p.name)} />
             ))}
           </div>
           <div className="top-actions">
-            <div className="theme-toggle" role="group" aria-label="Tema">
-              <button className={theme === 'light' ? 'is-on' : ''} aria-label="Tema claro" aria-pressed={theme === 'light'} onClick={() => actions.setTheme('light')}><Sun size={16} strokeWidth={1.5} /></button>
-              <button className={theme === 'dark' ? 'is-on' : ''} aria-label="Tema oscuro" aria-pressed={theme === 'dark'} onClick={() => actions.setTheme('dark')}><Moon size={16} strokeWidth={1.5} /></button>
+            <div className="theme-toggle" role="group" aria-label={t('app.theme')}>
+              <button className={theme === 'light' ? 'is-on' : ''} aria-label={t('app.themeLight')} aria-pressed={theme === 'light'} onClick={() => actions.setTheme('light')}><Sun size={16} strokeWidth={1.5} /></button>
+              <button className={theme === 'dark' ? 'is-on' : ''} aria-label={t('app.themeDark')} aria-pressed={theme === 'dark'} onClick={() => actions.setTheme('dark')}><Moon size={16} strokeWidth={1.5} /></button>
             </div>
             <button className={`inbox-toggle${inboxOpen ? ' is-on' : ''}`} onClick={() => actions.toggleInbox()} aria-pressed={inboxOpen}
-              aria-label={`${inboxOpen ? 'Ocultar' : 'Mostrar'} bandeja${needs ? `, ${needsText}` : ''}`} title={`${inboxOpen ? 'Ocultar' : 'Mostrar'} bandeja (⌘I)`}>
+              aria-label={`${t(inboxOpen ? 'app.hideInbox' : 'app.showInbox')}${needs ? `, ${needsText}` : ''}`} title={`${t(inboxOpen ? 'app.hideInbox' : 'app.showInbox')} (⌘I)`}>
               <Inbox size={16} strokeWidth={1.5} />
               {needs > 0 ? <span className="count-fuego">{needs}</span> : unread > 0 ? <span className="count-neutral">{unread}</span> : null}
             </button>
-            <Button variant="primary" shortcut={['⌘', 'N']} onClick={() => actions.openLauncher()} disabled={conn !== 'open'}>Nueva sesión</Button>
+            <Button variant="primary" shortcut={['⌘', 'N']} onClick={() => actions.openLauncher()} disabled={conn !== 'open'}>{t('app.newSession')}</Button>
           </div>
         </header>
 
@@ -116,7 +119,7 @@ export function App() {
             <div className="home">
               <Greeting text={`${greeting()}${userName ? `, ${userName}` : ''}.`} summary={workingText || needsText
                 ? <>{workingText}{workingText && needsText ? ' · ' : ''}{needsText && <b>{needsText}</b>}</>
-                : <>Pulsa ⌘N o elige un agente arriba para empezar.</>} />
+                : <>{t('app.homeHint')}</>} />
             </div>
           ) : (
             <main className="grid" style={{ gridTemplateColumns: `repeat(${cols(keys.length)}, minmax(0, 1fr))` }}>
@@ -131,7 +134,7 @@ export function App() {
       {switcher && <Switcher />}
       {conn !== 'open' && (
         <div className={`banner${conn === 'error' ? ' is-error' : ''}`} role="status">
-          {conn === 'error' ? `Se perdió la conexión con Hermes: ${connError ?? 'error desconocido'}. Reconectando…` : 'Conectando con Hermes…'}
+          {conn === 'error' ? t('app.connLost', { error: connError ?? t('app.unknownError') }) : t('app.connecting')}
         </div>
       )}
     </div>
@@ -140,5 +143,5 @@ export function App() {
 
 function greeting() {
   const h = new Date().getHours()
-  return h < 6 ? 'Buenas noches' : h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches'
+  return t(h < 6 ? 'app.goodEvening' : h < 14 ? 'app.goodMorning' : h < 21 ? 'app.goodAfternoon' : 'app.goodEvening')
 }

@@ -1,5 +1,6 @@
 import { actions } from '../lib/store'
 import { fileKind, fileName, fileUrl, KIND_LABEL, fileExt, type FileKind } from '../lib/files'
+import { t } from '../lib/i18n'
 
 export function FileIcon({ kind, size = 18 }: { kind: FileKind; size?: number }) {
   const label = kind === 'pdf' ? 'PDF' : kind === 'csv' ? 'CSV' : kind === 'html' ? 'HTML' : kind === 'markdown' ? 'MD' : kind === 'code' ? '</>' : kind === 'office' ? 'DOC' : kind === 'video' ? '▶' : kind === 'audio' ? '♪' : ''
@@ -10,7 +11,7 @@ export function FileIcon({ kind, size = 18 }: { kind: FileKind; size?: number })
   )
 }
 
-/** Adjuntos de un mensaje: las imágenes se ven directamente, el resto como tarjetas que abren el visor. */
+/** Message attachments: images shown inline, the rest as cards that open the viewer. */
 export function Attachments({ files, profile }: { files: string[]; profile?: string }) {
   if (!files.length) return null
   const images = files.filter(f => fileKind(f) === 'image')
@@ -35,7 +36,7 @@ export function Attachments({ files, profile }: { files: string[]; profile?: str
               <span className="trunc" style={{ fontWeight: 500 }}>{fileName(f)}</span>
               <span className="faint" style={{ fontSize: 11.5 }}>{KIND_LABEL[kind]} · {fileExt(f).toUpperCase()}</span>
             </span>
-            <span className="att-open">Abrir</span>
+            <span className="att-open">{t('viewer.open')}</span>
           </button>
         )
       })}

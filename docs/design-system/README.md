@@ -1,92 +1,96 @@
-Atalaya es la interfaz de escritorio propia para Hermes: todos tus agentes, a la vista. Una atalaya es la torre de la costa desde la que se vigila el horizonte; cuando algo necesita atención, se enciende un fuego en lo alto. La interfaz funciona igual: ves a todos tus agentes trabajando a la vez y solo se enciende el naranja cuando uno te necesita. Todo el sistema sale de esa idea: **calma neutra en la torre, un solo fuego cuando importa**.
+**English** · [Español](README.es.md)
 
-## Principios
+Atalaya is the dedicated desktop interface for Hermes: all your agents, in view. *Atalaya* is Spanish for "watchtower", the coastal tower that keeps watch over the horizon. When something needs attention, a fire is lit at the top. The interface works the same way: you see all your agents working at once, and orange only lights up when one needs you. The whole system comes from that idea: **neutral calm in the tower, a single fire when it matters**.
 
-1. **El naranja es una señal, no una decoración.** `fuego` significa “un agente te necesita” y nada más. Si en una pantalla no hay nada que esperar, no hay naranja (salvo el punto del logo). Nunca en botones, enlaces, selección, foco, gráficos ni ilustraciones.
-2. **Todo a la vista, nada a gritos.** Muchos agentes y muchos paneles a la vez: la base es neutra para que el orbe de cada agente y su estado se lean de un vistazo.
-3. **Bordes finos, no sombras.** Las superficies se separan con hairlines de 1px (`line`). Solo flota lo que de verdad flota: paletas y menús con `shadow-pop`.
-4. **El teclado primero.** Cada acción frecuente tiene atajo y el atajo se muestra donde está la acción (`Kbd`).
-5. **Rápida y quieta.** El movimiento solo indica estado (trabajando, te necesita); nada se anima para adornar.
+## Principles
 
-## Voz y textos
+1. **Orange is a signal, not decoration.** `fuego` means "an agent needs you" and nothing else. If nothing on a screen is waiting, there is no orange (except the dot in the logo). Never on buttons, links, selection, focus, charts or illustrations.
+2. **Everything in view, nothing shouting.** Many agents and many panels at once: the base is neutral so each agent's orb and state read at a glance.
+3. **Thin borders, not shadows.** Surfaces are separated by 1px hairlines (`line`). Only what really floats gets to float: palettes and menus use `shadow-pop`.
+4. **Keyboard first.** Every frequent action has a shortcut, and the shortcut is shown where the action lives (`Kbd`).
+5. **Fast and still.** Motion only signals state (working, needs you). Nothing animates for decoration.
 
-Atalaya habla poco y en español, tuteando, con frases cortas y verbos claros. Es un panel de control, no un compañero: informa del estado y deja paso a los agentes, que tienen su propia voz.
+## Voice and copy
 
-- Estados, siempre con estas palabras: **Trabajando**, **Te necesita**, **Respuesta nueva**, **Lista**.
-- Botones en infinitivo, mayúscula solo inicial: “Aprobar”, “Rechazar”, “Interrumpir”, “Nueva sesión”.
-- Avisos en una frase que nombra al agente: “Teo quiere ejecutar un comando en tu servidor.” “Nora tiene una pregunta.”
-- Números con dígitos y unidades cortas: “hace 2 min”, “4 agentes trabajando · 2 te necesitan”.
-- El saludo, con hora y nombre y punto final: “Buenas tardes, Ana.” Es la única frase con algo de calidez.
-- Errores con causa y salida: “Se perdió el túnel con la VPS. Reconectando…”; nunca “¡Ups!”.
-- Sin emoji, sin exclamaciones, sin anglicismos que tengan equivalente (“sesión”, no “session”; “panel”, no “pane”). Los nombres propios técnicos se respetan: Hermes, gateway, cron, Tauri.
+Atalaya speaks briefly and directly, in the second person, with short sentences and clear verbs. It is a control panel, not a companion: it reports state and steps aside for the agents, who have their own voice.
+
+The interface exists in English and Spanish (`src/i18n/<area>.ts`), and every key carries both languages. The Spanish rules are in [README.es.md](README.es.md).
+
+- States, always with these words: **Working**, **Needs you**, **New reply**, **Ready**.
+- Buttons in the imperative, sentence case: "Approve", "Reject", "Interrupt", "New session".
+- Notices in one sentence that names the agent: "Teo wants to run a command on your server." "Nora has a question."
+- Numbers as digits with short units: "2 min ago", "4 agents working · 2 need you".
+- The greeting, with time of day, name and a period: "Good afternoon, Ana." It is the only sentence with some warmth.
+- Errors give the cause and the way out: "Lost the connection to Hermes. Reconnecting…". Never "Oops!".
+- No emoji, no exclamation marks. Technical proper names stay as they are: Hermes, gateway, cron, Tauri.
 
 ## Logo
 
-Usar los SVG del grupo **Logos** tal cual; elegir la versión `-dark` o `-light` según el fondo. La marca (torre + fuego) va sola en el Dock, la barra de menú y la ventana; el logotipo con la palabra “atalaya” en minúsculas, en el README y en cualquier página para compartir. El nombre en texto corrido se escribe con mayúscula inicial: Atalaya.
+Use the SVGs in the **Logos** group as they are, picking the `-dark` or `-light` version for the background. The mark (tower and fire) goes alone in the Dock, the menu bar and the window. The wordmark, with "atalaya" in lowercase, goes in the README and on any page meant for sharing. In running text the name is capitalized: Atalaya.
 
 ## Color
 
-Dos temas, oscuro (el principal) y claro, con los mismos nombres de token.
+Two themes, dark (the main one) and light, with the same token names.
 
-- Fondo de ventana y paneles en `surface`; barras laterales y código en `surface-sunken`; tarjetas, menús y la caja de escritura en `surface-raised`.
-- Texto en `ink`; secundario, horas y atajos en `ink-muted`. Ambos superan 5:1 en las tres superficies y en los dos temas.
-- Divisores en `line`; bordes de controles en `line-control` (≥3:1); `line-strong` para el panel activo y la rejilla.
-- `fuego` como relleno (punto, contador con número en `on-fuego`), `fuego-ink` para la palabra “Te necesita”, `fuego-soft` de fondo en la fila o aviso que espera.
-- `vigia` (azul) para “Trabajando”, el anillo de foco y los enlaces. El par azul/naranja se distingue también para quien no ve bien los matices.
-- `listo` y `peligro` solo para resultados (aprobado, terminado / error, conexión perdida), siempre con palabra.
-- El botón primario es `ink` con texto `on-ink`, no naranja.
+- Window and panel background in `surface`; sidebars and code in `surface-sunken`; cards, menus and the composer in `surface-raised`.
+- Text in `ink`; secondary text, times and shortcuts in `ink-muted`. Both exceed 5:1 on all three surfaces in both themes.
+- Dividers in `line`; control borders in `line-control` (≥3:1); `line-strong` for the active panel and the grid.
+- `fuego` as a fill (dot, counter with its number in `on-fuego`), `fuego-ink` for the words "Needs you", `fuego-soft` as the background of a waiting row or notice.
+- `vigia` (blue) for "Working", the focus ring and links. The blue and orange pair stays distinguishable for people who don't see hues well.
+- `listo` and `peligro` only for results (approved, finished / error, connection lost), always with a word.
+- The primary button is `ink` with `on-ink` text, not orange.
 
-## Agentes y orbes
+## Agents and orbs
 
-Cada agente tiene un orbe de color fijo, de `orb-1` a `orb-12`, asignado por orden en la lista de perfiles de Hermes (a partir del decimotercero se repite la serie). Ningún orbe es naranja ni rojo anaranjado: ese lugar es del fuego.
+Each agent has a fixed orb color, from `orb-1` to `orb-12`, assigned by order in the Hermes profile list (from the thirteenth on, the series repeats). No orb is orange or orange-red: that place belongs to the fire.
 
-- El orbe va siempre al lado del nombre del agente (componente `Orb`). El color solo nunca identifica.
-- El orbe es la única aparición del color del agente: no se tiñen fondos, burbujas de chat ni texto con él.
-- Cuando un agente te necesita, su orbe se enciende: aparece el punto `fuego` arriba a la derecha, como en el logo.
+- The orb always sits next to the agent's name (the `Orb` component). Color alone never identifies an agent.
+- The orb is the only place the agent's color appears: backgrounds, chat bubbles and text are never tinted with it.
+- When an agent needs you, its orb lights up: the `fuego` dot appears at the top right, as in the logo.
 
-## Estados
+## States
 
-Una conversación o un agente está siempre en uno de cuatro estados (`StatusDot`), con forma, color y palabra fijos:
+A conversation or an agent is always in one of four states (`StatusDot`), each with a fixed shape, color and word:
 
-| Estado | Marca | Color | Movimiento |
+| State | Mark | Color | Motion |
 | --- | --- | --- | --- |
-| Trabajando | punto lleno con anillo | `vigia` | pulso suave, 1,6 s |
-| Te necesita | punto lleno con halo | `fuego` / `fuego-ink` | respira, 2,4 s |
-| Respuesta nueva | punto lleno | `ink` | ninguno |
-| Lista | anillo vacío | `line-control` | ninguno |
+| Working | filled dot with ring | `vigia` | soft pulse, 1.6 s |
+| Needs you | filled dot with halo | `fuego` / `fuego-ink` | breathes, 2.4 s |
+| New reply | filled dot | `ink` | none |
+| Ready | empty ring | `line-control` | none |
 
-Con `prefers-reduced-motion` no se anima nada. Al abrir una conversación pasa a “Lista” y se marca como leída en Hermes.
+With `prefers-reduced-motion`, nothing animates. Opening a conversation moves it to "Ready" and marks it as read in Hermes.
 
-## Tipografía
+## Typography
 
-- **Geist** (`sans`) para toda la interfaz. Cuerpo en `body` (14/21); cabeceras de panel en `heading`; títulos de vista en `title`, uno por pantalla; fragmentos y avisos en `small`; etiquetas de sección y estado en `label`, en mayúsculas.
-- **Instrument Serif** (`serif`) solo en `greeting`, el saludo de la pantalla de inicio. En ningún otro sitio.
-- **Geist Mono** (`mono`) para código, salidas de herramientas, rutas (`~/development/atalaya`) y los atajos (`kbd`).
-- Cifras tabulares en horas y contadores.
+- **Geist** (`sans`) for the whole interface. Body in `body` (14/21); panel headers in `heading`; view titles in `title`, one per screen; snippets and notices in `small`; section and state labels in `label`, uppercase.
+- **Instrument Serif** (`serif`) only in `greeting`, the home screen greeting. Nowhere else.
+- **Geist Mono** (`mono`) for code, tool output, paths (`~/development/atalaya`) and shortcuts (`kbd`).
+- Tabular figures in times and counters.
 
-## Espacio, forma y profundidad
+## Space, shape and depth
 
-- Rejilla de 4px: `space-3` dentro de las filas, `space-4` dentro de paneles y tarjetas, `space-6` entre secciones, `space-8` en la pantalla de inicio.
-- Esquinas pequeñas: `radius-sm` en Kbd y etiquetas, `radius-md` en botones, chips e inputs, `radius-lg` en paneles y tarjetas. Solo orbes, puntos y contador son redondos (`radius-full`).
-- Todos los bordes con `border-hairline` (1px).
-- Sombras: `shadow-pop` en las paletas ⌘K y ⌘N, menús y notificaciones; nada más tiene sombra.
-- Foco de teclado: `focus-ring`, 2px del color de fondo y 2px de `vigia` sólido.
+- 4px grid: `space-3` inside rows, `space-4` inside panels and cards, `space-6` between sections, `space-8` on the home screen.
+- Small corners: `radius-sm` on Kbd and tags, `radius-md` on buttons, chips and inputs, `radius-lg` on panels and cards. Only orbs, dots and the counter are round (`radius-full`).
+- Every border uses `border-hairline` (1px).
+- Shadows: `shadow-pop` on the ⌘K and ⌘N palettes, menus and notifications. Nothing else has a shadow.
+- Keyboard focus: `focus-ring`, 2px of the background color and 2px of solid `vigia`.
 
-## Disposición
+## Layout
 
-- Barra izquierda (⌘B) con la lista única de conversaciones (`ConversationRow`); barra derecha (⌘I) con la bandeja (`InboxItem`) y el visor de archivos.
-- Arriba, la fila de chips de agentes (`AgentChip`): un clic abre una sesión en un panel nuevo.
-- En el centro, la rejilla de hasta 6 paneles, cada uno con su `PanelHeader` y su atajo ⌘1–6. Abrir un panel nunca cierra otro.
-- Las herramientas de los agentes van plegadas (`ToolCall`); el visor de archivos divide la pantalla, no abre ventanas.
+- Left sidebar (⌘B) with the single conversation list (`ConversationRow`); right sidebar (⌘I) with the inbox (`InboxItem`) and the file viewer.
+- At the top, the row of agent chips (`AgentChip`): one click opens a session in a new panel.
+- In the center, the grid of up to 6 panels, each with its `PanelHeader` and its ⌘1–6 shortcut. Opening a panel never closes another.
+- Agent tool calls are folded (`ToolCall`). The file viewer splits the screen and never opens new windows.
 
-## Iconografía
+## Iconography
 
-Iconos de trazo de 1,5px a 16px, en `ink-muted`, que pasan a `ink` en hover. Se recomienda Lucide por su trazo fino y neutro. El único símbolo con color es el fuego. Los atajos se escriben con los símbolos de macOS (⌘ ⇧ ⌥ ↵ esc), no con palabras. Sin emoji en la interfaz.
+Stroke icons at 1.5px and 16px, in `ink-muted`, turning `ink` on hover. Lucide is recommended for its thin, neutral stroke. The only colored symbol is the fire. Shortcuts use the macOS symbols (⌘ ⇧ ⌥ ↵ esc), not words. No emoji in the interface.
 
-## Qué no hacer
+## Don'ts
 
-- Usar `fuego` para algo que no espera respuesta: ni marca, ni acento, ni “destacado”.
-- Pintar burbujas o fondos con el color del agente.
-- Añadir sombras para separar paneles: para eso están las hairlines.
-- Poner la serif en títulos o botones.
-- Degradados, ilustraciones o glassmorphism.
+- Using `fuego` for anything that isn't waiting for a reply: not as a brand mark, an accent or a "highlight".
+- Painting bubbles or backgrounds with the agent's color.
+- Adding shadows to separate panels: that's what hairlines are for.
+- Using the serif in titles or buttons.
+- Gradients, illustrations or glassmorphism.

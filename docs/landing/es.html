@@ -1,0 +1,678 @@
+<title>Atalaya</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif&display=swap">
+<style>
+/* Concepto: la torre sobre el mar, los agentes flotando alrededor y un solo fuego en lo alto.
+   Tokens del sistema de diseño de Atalaya. Página solo en oscuro, a propósito (como la portada del sistema). */
+:root {
+  --surface: #121211; --raised: #1a1a18; --sunken: #0c0c0b; --sea: #232320; --sea-2: #1c1c1a;
+  --line: #2a2926; --line-strong: #45433e; --line-control: #6e6b64;
+  --ink: #ecebe7; --muted: #a09d96; --on-ink: #121211;
+  --fuego: #ff7a1a; --fuego-ink: #ff8f40; --fuego-soft: #3a1c0a; --on-fuego: #121211; --fuego-glow: 0 0 0 3px #ff7a1a40;
+  --vigia: #6fa0f2; --vigia-soft: #15233b; --listo: #7fbf8a;
+  --orb-1: #4cc59c; --orb-2: #8b8bf0; --orb-3: #e46bb1; --orb-4: #78a9d1; --orb-5: #a9b84a; --orb-6: #b383e6; --orb-7: #4fc0d4; --orb-8: #ec7a88; --orb-9: #6cbb6c; --orb-10: #98a3b3; --orb-11: #d887ad; --orb-12: #9aa2ee;
+  --shadow-shot: 0 0 0 1px #ffffff0d, 0 40px 120px -30px #000, 0 20px 60px -20px #000000b3;
+  --sans: Geist, system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--surface); color: var(--ink); font: 400 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.wide { max-width: 1360px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.label { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+:focus-visible { outline: 2px solid var(--vigia); outline-offset: 2px; border-radius: 6px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line-control); background: var(--raised); color: var(--ink); font: 500 14px/1 var(--sans); text-decoration: none; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--sunken); }
+.btn-primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.btn-primary:hover { background: var(--ink); opacity: .88; }
+.kbd { font: 500 11px/16px var(--mono); min-width: 18px; padding: 0 4px; text-align: center; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--muted); display: inline-block; }
+.btn-primary .kbd { background: transparent; border-color: currentColor; color: inherit; opacity: .7; }
+
+/* ---------- navegación */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--surface) 80%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.nav-in { display: flex; align-items: center; gap: 28px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 9px; text-decoration: none; font-weight: 600; font-size: 17px; letter-spacing: -0.03em; }
+.nav .spacer { flex: 1; }
+.nav-links { display: flex; gap: 28px; font-size: 14px; color: var(--muted); }
+.nav-links a { text-decoration: none; transition: color .15s; }
+.nav-links a:hover { color: var(--ink); }
+.nav-sep { width: 1px; height: 18px; background: var(--line-strong); }
+.pill-btn { display: inline-flex; align-items: center; height: 34px; padding: 0 16px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font: 500 14px/1 var(--sans); text-decoration: none; white-space: nowrap; }
+.pill-btn:hover { opacity: .88; }
+
+/* ---------- portada: la primera pantalla entera; la torre detrás, de pie sobre el mar */
+.hero { position: relative; overflow: hidden; }
+.hero-stage { position: relative; min-height: calc(100svh - 64px); display: flex; flex-direction: column; justify-content: center; padding-block: 64px 200px; }
+.hero-scene { position: absolute; inset: 0; pointer-events: none; }
+.hero-scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-copy { position: relative; z-index: 1; min-width: 0; width: 100%; }
+h1 { margin: 0; font: 500 clamp(40px, 5vw, 72px)/1.05 var(--sans); letter-spacing: -0.035em; text-wrap: balance; max-width: 13ch; color: var(--ink); }
+.sub { margin: 28px 0 0; font-size: 19px; line-height: 1.55; color: var(--muted); max-width: 46ch; }
+.cta-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 36px; }
+.new-link { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.new-link b { color: var(--ink); font-weight: 500; }
+.new-link:hover { color: var(--ink); }
+.scroll-hint { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
+.scroll-hint i { width: 1px; height: 28px; background: linear-gradient(var(--muted), transparent); animation: drip 2.2s ease-in-out infinite; transform-origin: top; }
+@keyframes drip { 0% { transform: scaleY(0); opacity: 1; } 60% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+
+.sea-band { fill: var(--sea); }
+.sea-band.b2 { fill: var(--sea-2); }
+.sea-rule { stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tower { fill: var(--ink); }
+.fire { fill: var(--fuego); }
+.fire-halo { fill: var(--fuego); transform-box: fill-box; transform-origin: center; animation: halo 3.2s ease-in-out infinite; }
+@keyframes halo { 0%, 100% { transform: scale(1); opacity: .16; } 50% { transform: scale(1.8); opacity: .03; } }
+.beam { stroke: var(--fuego); stroke-width: 1; opacity: .28; stroke-dasharray: 2 7; vector-effect: non-scaling-stroke; }
+.bob { animation: bob 5.5s ease-in-out infinite; }
+.bob.d1 { animation-duration: 6.4s; animation-delay: -1.2s; }
+.bob.d2 { animation-duration: 7.2s; animation-delay: -2.6s; }
+.bob.d3 { animation-duration: 5.9s; animation-delay: -3.4s; }
+.bob.d4 { animation-duration: 6.8s; animation-delay: -.6s; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.lit { fill: #fff; opacity: .22; }
+.orb-fire { fill: var(--fuego); opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(.4); transition: opacity .35s, transform .35s; }
+.needs .orb-fire { opacity: 1; transform: scale(1); }
+.ring { fill: none; stroke: var(--surface); stroke-width: 4; opacity: 0; transition: opacity .35s; }
+.needs .ring { opacity: 1; }
+
+/* la captura sale del mar: las franjas siguen por detrás de su borde superior */
+.shot-sec { position: relative; }
+.shot-sea { position: absolute; left: 0; right: 0; top: 0; height: 170px; pointer-events: none; }
+.shot-sea svg { width: 100%; height: 100%; display: block; }
+
+/* ---------- la captura: a tamaño real, recortada y fundida */
+.shot-wrap { position: relative; z-index: 2; padding-top: 24px; perspective: 2400px; }
+.shot-fade { -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); }
+.shot { position: relative; width: 100%; aspect-ratio: 1376 / 780; border-radius: 14px 14px 0 0; background: var(--surface); overflow: hidden; box-shadow: 0 0 0 1px var(--line-strong), 0 -1px 0 0 #ffffff14 inset, 0 50px 140px -40px #000; transform: rotateX(10deg); transform-origin: 50% 0; transition: transform 1.1s cubic-bezier(.16,.8,.2,1); }
+.shot-wrap.flat .shot { transform: none; }
+.app { position: absolute; left: 0; top: 0; width: 1376px; height: 780px; transform: scale(var(--s, .6)); transform-origin: 0 0; display: flex; font-size: 14px; line-height: 1.5; color: var(--ink); text-align: left; }
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+.a-side { width: 304px; flex: none; display: flex; flex-direction: column; background: var(--sunken); border-right: 1px solid var(--line); }
+.a-brand { height: 56px; display: flex; align-items: center; gap: 9px; padding: 0 12px 0 18px; font-weight: 600; font-size: 15px; letter-spacing: -0.03em; }
+.a-brand .conn { width: 6px; height: 6px; border-radius: 50%; background: var(--listo); }
+.a-brand .sp { flex: 1; }
+.a-brand .icb { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
+.a-search { margin: 0 14px; height: 34px; display: flex; align-items: center; gap: 9px; padding: 0 9px 0 11px; border: 1px solid var(--line-control); border-radius: 7px; background: var(--raised); color: var(--muted); font-size: 13.5px; }
+.a-search span:first-of-type { flex: 1; }
+.a-sec { padding: 24px 18px 10px; font: 500 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.a-filters { display: flex; gap: 4px; padding: 0 14px 10px; }
+.a-filters span { height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border-radius: 6px; border: 1px solid transparent; color: var(--muted); font-size: 13px; }
+.a-filters span.on { background: var(--raised); border-color: var(--line-control); color: var(--ink); font-weight: 500; }
+.a-filters i { font: 500 11px var(--mono); font-style: normal; }
+.a-list { padding: 0 8px; display: flex; flex-direction: column; }
+
+.row { display: flex; gap: 12px; padding: 11px 10px; border-radius: 7px; border-bottom: 1px solid var(--line); transition: background .4s; }
+.row .r-main { flex: 1; min-width: 0; }
+.row .r-top, .row .r-bot { display: flex; align-items: baseline; gap: 7px; }
+.row .r-bot { align-items: center; margin-top: 2px; }
+.r-agent { font-size: 13px; color: var(--muted); flex: none; }
+.r-title { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-time { font-size: 12px; color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+.r-snip { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.ready .r-title { font-weight: 500; }
+.row.sel { background: var(--vigia-soft); border-bottom-color: transparent; }
+.row.needs { background: var(--fuego-soft); border-bottom-color: transparent; }
+
+.orb { position: relative; display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--o); box-shadow: inset 0 -2px 4px #00000026, inset 0 1px 2px #ffffff40; }
+.orb.md { width: 26px; height: 26px; }
+.orb.lg { width: 36px; height: 36px; }
+.orb .f { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--fuego); box-shadow: 0 0 0 2px var(--surface), var(--fuego-glow); opacity: 0; transform: scale(.4); transition: opacity .3s, transform .3s; }
+.orb.md .f { width: 10px; height: 10px; }
+.on-fire .f { opacity: 1; transform: scale(1); }
+
+.st { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.dot { position: relative; width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.st.working { color: var(--vigia); }
+.st.working .dot { background: var(--vigia); }
+.st.working .dot::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 1.5px solid var(--vigia); opacity: 0; animation: pulse 1.6s ease-out infinite; }
+.st.needs { color: var(--fuego-ink); font-weight: 500; }
+.st.needs .dot { background: var(--fuego); box-shadow: var(--fuego-glow); animation: fire 2.4s ease-in-out infinite; }
+.st.new { color: var(--ink); font-weight: 500; }
+.st.new .dot { background: var(--ink); }
+.st.ready .dot { border: 1.5px solid var(--line-control); }
+.st.ok { color: var(--listo); }
+.st.ok .dot { background: var(--listo); }
+@keyframes pulse { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes fire { 0%, 100% { box-shadow: var(--fuego-glow); } 50% { box-shadow: 0 0 0 5px transparent; } }
+
+.a-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.a-top { height: 56px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.chips { flex: 1; min-width: 0; display: flex; gap: 5px; overflow: hidden; -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 13.5px; flex: none; }
+.chip.active { background: var(--raised); border-color: var(--line-control); font-weight: 500; }
+.inbox-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px; border: 1px solid var(--line-control); border-radius: 7px; background: var(--raised); color: var(--ink); }
+.count { min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--fuego); color: var(--on-fuego); font: 600 11.5px/19px var(--sans); text-align: center; transition: opacity .3s, transform .3s; }
+.app:not(.has-needs) .count { opacity: 0; transform: scale(.5); }
+.newbtn { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 13px; border-radius: 7px; background: var(--ink); color: var(--on-ink); font-weight: 500; font-size: 13.5px; }
+.newbtn .kbd { background: transparent; border-color: currentColor; color: inherit; opacity: .7; }
+
+.a-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.08fr 1fr; gap: 14px; padding: 14px; }
+.pane { min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.pane.active { border-color: var(--line-strong); }
+.p-head { height: 46px; flex: none; display: flex; align-items: center; gap: 9px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line); }
+.pane.active .p-head { background: var(--raised); }
+.p-head b { font-weight: 600; font-size: 14px; }
+.p-title { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.p-head .sp { flex: 1; }
+.p-head .ghost { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px; color: var(--muted); font-size: 13px; }
+.p-body { flex: 1; min-height: 0; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; font-size: 14.5px; line-height: 1.6; }
+.u { align-self: flex-end; max-width: 84%; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 9px 13px; }
+.a b, .a strong { font-weight: 600; }
+.a ul { margin: 6px 0 0; padding-left: 20px; }
+.a li { margin: 3px 0; }
+.caret { display: inline-block; width: 2px; height: 16px; background: var(--vigia); vertical-align: -3px; margin-left: 2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.tool { display: flex; align-items: center; gap: 9px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 7px; background: var(--sunken); color: var(--muted); font-size: 13px; }
+.tool code { font: 500 13px var(--mono); color: var(--ink); }
+.tool .sp { flex: 1; }
+.ask { border: 1px solid var(--line-strong); background: var(--fuego-soft); border-radius: 12px; padding: 13px 15px; display: flex; flex-direction: column; gap: 10px; }
+.ask-h { display: flex; align-items: center; gap: 8px; }
+.ask-h .lbl { font: 500 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--fuego-ink); }
+.ask code { font: 400 13px/1.5 var(--mono); background: var(--sunken); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; }
+.ask-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.mbtn { height: 30px; padding: 0 11px; border-radius: 7px; border: 1px solid var(--line-control); background: var(--raised); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 7px; }
+.mbtn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.mbtn.primary .kbd { background: transparent; border-color: currentColor; color: inherit; opacity: .7; }
+.mbtn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.att { display: flex; align-items: center; gap: 11px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 11px; background: var(--raised); max-width: 320px; font-size: 13.5px; }
+.att .fi { width: 26px; height: 30px; border-radius: 4px; border: 1px solid var(--line-control); display: grid; place-items: end center; padding-bottom: 2px; font: 600 8px var(--mono); color: var(--muted); background: var(--surface); }
+.att .meta2 { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.att .meta2 small { color: var(--muted); font-size: 12px; }
+.p-comp { flex: none; margin: 0 14px 14px; border: 1px solid var(--line-control); border-radius: 12px; background: var(--raised); padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 14px; }
+.p-comp .bar { display: flex; align-items: center; gap: 9px; font-size: 13px; }
+.p-comp .bar .sp { flex: 1; }
+.p-comp .model { display: inline-flex; align-items: center; gap: 3px; }
+.p-comp .send { width: 28px; height: 28px; border-radius: 7px; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; opacity: .35; }
+
+/* paleta ⌘N flotando sobre la captura */
+.palette { position: absolute; left: 50%; top: 150px; width: 520px; transform: translate(-50%, 8px) scale(.98); opacity: 0; pointer-events: none; background: var(--raised); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 30px 80px -10px #000000e6, 0 0 0 1px #ffffff0a; overflow: hidden; transition: opacity .35s, transform .35s; z-index: 3; }
+.app.show-palette .palette { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.pal-in { display: flex; align-items: center; gap: 9px; padding: 14px 18px; border-bottom: 1px solid var(--line); font-size: 16px; }
+.pal-in .p { color: var(--muted); }
+.pal-in .q { font-weight: 500; }
+.pal-in .cur { width: 1.5px; height: 20px; background: var(--vigia); margin-left: -6px; animation: blink 1s steps(1) infinite; }
+.pal-in .sp { flex: 1; }
+.pal-list { list-style: none; margin: 0; padding: 5px; }
+.pal-list li { display: flex; align-items: center; gap: 10px; padding: 9px 13px; border-radius: 7px; font-size: 14px; }
+.pal-list li.on { background: var(--vigia-soft); }
+.pal-list .n { font-weight: 500; }
+.pal-list .r { flex: 1; color: var(--muted); font-size: 13.5px; }
+
+/* ciclo de Teo: te necesita → trabajando (aprobado) → respuesta nueva */
+.only { display: none !important; }
+.app[data-step="0"] .s0, .app[data-step="1"] .s1, .app[data-step="2"] .s2 { display: flex !important; }
+.app[data-step="0"] .st.s0, .app[data-step="1"] .st.s1, .app[data-step="2"] .st.s2 { display: inline-flex !important; }
+.app[data-step="0"] .blk.s0, .app[data-step="1"] .blk.s1, .app[data-step="2"] .blk.s2 { display: block !important; }
+.why-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.cmp { border: 1px solid var(--line); border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.cmp-before { background: var(--surface); }
+.cmp-after { background: var(--sunken); border-color: var(--line-strong); }
+.cmp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.cmp-time { font: 600 28px/1 var(--sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.cmp-before .cmp-time { color: var(--muted); }
+.cmp ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; color: var(--muted); }
+.cmp li { display: flex; gap: 12px; align-items: baseline; }
+.cmp li span { font: 500 12px var(--mono); color: var(--muted); width: 14px; flex: none; }
+.cmp p { margin: 0; color: var(--muted); }
+.keys.static { margin-top: 0; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.step { gap: 12px; }
+.step-n { font: 500 12px/1 var(--mono); color: var(--muted); width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; }
+.step h3 { font-size: 24px; }
+.step .demo, .step .keys, .step .ask { margin-top: auto; }
+.ask.mini { font-size: 14px; }
+
+/* ---------- secciones */
+section { position: relative; }
+.sec { padding-block: 128px 32px; }
+.sec-head { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px 64px; align-items: end; margin-bottom: 48px; }
+h2 { margin: 14px 0 0; font: 600 clamp(34px, 5vw, 58px)/1.02 var(--sans); letter-spacing: -0.04em; text-wrap: balance; }
+h2 .dim { color: var(--muted); }
+.sec-head p { margin: 0; color: var(--muted); font-size: 17px; max-width: 46ch; }
+.bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.card { min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--sunken); padding: 28px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; position: relative; }
+.card h3 { margin: 0; font: 600 21px/1.25 var(--sans); letter-spacing: -0.02em; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; max-width: 52ch; }
+.c-4 { grid-column: span 4; } .c-2 { grid-column: span 2; } .c-3 { grid-column: span 3; }
+.demo { margin-top: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 8px; display: flex; flex-direction: column; font-size: 13px; }
+.demo .row:last-child { border-bottom: 0; }
+.keys { margin-top: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bigkey { font: 500 22px/1 var(--mono); padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line-strong); border-bottom-width: 3px; background: var(--raised); min-width: 56px; text-align: center; transition: transform .12s, background .12s; }
+.bigkey.press { transform: translateY(2px); border-bottom-width: 1px; background: var(--surface); }
+.arrow { color: var(--muted); font: 400 18px var(--mono); }
+.keys-out { display: flex; align-items: center; gap: 10px; font-size: 14px; opacity: 0; transform: translateY(4px); transition: opacity .4s, transform .4s; }
+.keys-out.show { opacity: 1; transform: none; }
+.keys-out .hello { font: 400 24px/1 var(--serif); }
+.mini-grid { margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mini-grid div { aspect-ratio: 4 / 3; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); display: flex; flex-direction: column; gap: 5px; padding: 7px; min-width: 0; }
+.mini-grid div > span { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); }
+.mini-grid i { display: block; height: 4px; border-radius: 2px; background: var(--line); }
+.mini-grid i.short { width: 60%; }
+.viewer-demo { margin-top: auto; display: grid; grid-template-columns: 1fr 1.25fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); font-size: 13px; min-height: 180px; }
+.viewer-demo > div { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.viewer-demo .doc { border-left: 1px solid var(--line); background: var(--sunken); }
+.doc-page { flex: 1; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 14px; display: flex; flex-direction: column; gap: 7px; }
+.doc-page i { display: block; height: 5px; border-radius: 2px; background: var(--line-strong); }
+.doc-page i.t { height: 9px; width: 55%; background: var(--muted); opacity: .55; margin-bottom: 4px; }
+
+.arch { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--sunken); }
+.node { position: relative; padding: 26px 22px; display: flex; flex-direction: column; gap: 10px; border-left: 1px solid var(--line); min-width: 0; }
+.node:first-child { border-left: 0; }
+.node:not(:last-child)::after { content: "→"; position: absolute; right: -10px; top: 26px; width: 20px; height: 20px; display: grid; place-items: center; font: 500 12px var(--mono); color: var(--muted); background: var(--sunken); border: 1px solid var(--line); border-radius: 50%; z-index: 1; }
+.node b { font-weight: 600; font-size: 15px; }
+.node code { font: 400 12.5px/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.arch-note { margin: 16px 0 0; color: var(--muted); font-size: 14px; max-width: 80ch; }
+.arch-note code { font: 400 13px var(--mono); color: var(--ink); }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.stat { padding: 34px 24px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.stat:first-child { border-left: 0; padding-left: 0; }
+.stat b { font: 600 clamp(32px, 4vw, 48px)/1 var(--sans); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 14px; }
+
+.shortcuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.sc { border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; background: var(--sunken); }
+.sc .ks { display: flex; gap: 4px; }
+.sc .ks .kbd { font-size: 13px; line-height: 22px; min-width: 26px; padding: 0 6px; }
+.sc span:last-child { color: var(--muted); font-size: 14px; }
+
+.final { position: relative; overflow: hidden; padding-block: 140px 0; text-align: center; }
+.final .in { position: relative; display: flex; flex-direction: column; align-items: center; gap: 22px; padding-bottom: 300px; }
+.final h2 { max-width: 14ch; margin: 0 auto; }
+.final .lede { margin: 0 auto; }
+.final-scene { position: absolute; left: 0; right: 0; bottom: 0; height: 320px; pointer-events: none; }
+.final-scene svg { width: 100%; height: 100%; }
+.cmd { display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 8px 0 16px; border: 1px solid var(--line-control); border-radius: 10px; background: var(--sunken); font: 400 14px var(--mono); }
+.cmd .p { color: var(--muted); }
+.cmd button { height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--line-control); background: var(--raised); color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
+.cmd button:hover { background: var(--surface); }
+footer { border-top: 1px solid var(--line); background: var(--surface); position: relative; }
+.foot { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-block: 28px; color: var(--muted); font-size: 13px; }
+.foot .sp { flex: 1; }
+
+@media (max-width: 960px) {
+  .hero-stage { min-height: 0; padding-block: 72px 220px; }
+  .scroll-hint { display: none; }
+  .sec-head { grid-template-columns: 1fr; }
+  .c-4, .c-2, .c-3 { grid-column: span 6; }
+  .why-grid, .compare, .steps { grid-template-columns: 1fr; }
+  .arch { grid-template-columns: 1fr; }
+  .node { border-left: 0; border-top: 1px solid var(--line); }
+  .node:first-child { border-top: 0; }
+  .node:not(:last-child)::after { content: "↓"; right: auto; left: 22px; top: auto; bottom: -10px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat:nth-child(3) { border-left: 0; padding-left: 0; }
+  .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nav-links { display: none; }
+  .shot { transform: none; }
+}
+@media (max-width: 520px) {
+  .sec { padding-block: 88px 24px; }
+  .card { padding: 20px; }
+  .bigkey { font-size: 17px; padding: 10px 12px; min-width: 44px; }
+  .nav .btn-label { display: none; }
+  .final .in { padding-bottom: 200px; }
+  .final-scene { height: 200px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .shot { transform: none; }
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 64 64"><path fill="currentColor" fill-rule="evenodd" d="M13 58 L25.5 18 L38.5 18 L51 58 L42.6 58 L40.1 49 L23.9 49 L21.4 58 Z M26.2 41.5 L37.8 41.5 L34.4 27 L29.6 27 Z"/><path fill="currentColor" d="M22 13 H42 V18 H22 Z"/><circle cx="32" cy="6.5" r="4.5" fill="var(--fuego)"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 2h6l1-2h5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7L10.2 17.7a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M4 4v4h4M20 20v-4h-4"/></symbol>
+</svg>
+
+<nav class="nav" aria-label="Principal">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top"><svg width="22" height="22" aria-hidden="true"><use href="#mark"/></svg>atalaya</a>
+    <span class="spacer"></span>
+    <div class="nav-links">
+      <a href="#asi">Cómo se usa</a>
+      <a href="#por-que">Por qué</a>
+      <a href="#como">Cómo funciona</a>
+      <a href="index.html">EN</a>
+    </div>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a class="pill-btn" href="#acceso">Pedir acceso</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="hero-stage">
+    <div class="hero-scene" aria-hidden="true">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMaxYMax meet" style="overflow:visible">
+        <rect class="sea-band" x="-3000" y="680" width="6000" height="74"/>
+        <rect class="sea-band b2" x="-3000" y="754" width="6000" height="74"/>
+        <rect class="sea-band" x="-3000" y="828" width="6000" height="72"/>
+        <line class="sea-rule" x1="-3000" y1="680" x2="3000" y2="680"/>
+        <line class="sea-rule" x1="-3000" y1="754" x2="3000" y2="754"/>
+        <line class="sea-rule" x1="-3000" y1="828" x2="3000" y2="828"/>
+        <line class="beam" x1="1225" y1="262" x2="842" y2="664"/>
+        <line class="beam" x1="1225" y1="262" x2="960" y2="726"/>
+        <line class="beam" x1="1225" y1="262" x2="1360" y2="712"/>
+        <g class="bob d1"><circle cx="836" cy="668" r="22" fill="var(--orb-1)"/><circle cx="829" cy="661" r="6.5" class="lit"/></g>
+        <g class="bob d2" id="scene-teo"><circle cx="956" cy="730" r="20" fill="var(--orb-2)"/><circle cx="950" cy="724" r="6" class="lit"/><circle class="ring" cx="972" cy="714" r="9"/><circle class="orb-fire" cx="972" cy="714" r="7"/></g>
+        <g class="bob d3"><circle cx="1362" cy="716" r="15" fill="var(--orb-3)"/><circle cx="1358" cy="712" r="4.5" class="lit"/></g>
+        <g class="bob d4"><circle cx="720" cy="790" r="11" fill="var(--orb-4)"/></g>
+        <g class="bob"><circle cx="1080" cy="852" r="13" fill="var(--orb-12)"/></g>
+        <g class="bob d2"><circle cx="560" cy="742" r="8" fill="var(--orb-5)"/></g>
+        <g class="bob d1"><circle cx="1405" cy="842" r="9" fill="var(--orb-7)"/></g>
+        <rect class="tower" x="1150" y="318" width="150" height="16" rx="4"/>
+        <rect class="tower" x="1167" y="334" width="116" height="566"/>
+        <circle class="fire-halo" cx="1225" cy="262" r="28"/>
+        <circle class="fire" cx="1225" cy="262" r="28"/>
+      </svg>
+    </div>
+    <div class="wrap hero-copy">
+      <h1>Todo tu equipo de agentes, en una sola ventana.</h1>
+      <p class="sub">Una interfaz sencilla para Hermes. Abre una sesión con cualquier agente en un segundo, ten varias a la vista y entérate solo cuando alguno te necesita.</p>
+      <div class="cta-row">
+        <a class="pill-btn" href="#acceso">Pedir acceso</a>
+        <a class="new-link" href="#asi"><b>Beta privada</b> Cómo se usa →</a>
+      </div>
+    </div>
+    <a class="scroll-hint" href="#app-shot"><span>Mira cómo funciona</span><i></i></a>
+  </div>
+</header>
+
+<section class="shot-sec" id="app-shot" aria-label="La app">
+  <div class="shot-sea" aria-hidden="true">
+    <svg viewBox="0 0 1440 170" preserveAspectRatio="none">
+      <rect class="sea-band" x="0" y="0" width="1440" height="74"/>
+      <rect class="sea-band b2" x="0" y="74" width="1440" height="96"/>
+      <line class="sea-rule" x1="0" y1="74" x2="1440" y2="74"/>
+    </svg>
+  </div>
+  <div class="wide">
+    <div class="shot-wrap" id="shot-wrap">
+      <div class="shot-fade">
+        <div class="shot" id="shot" role="img" aria-label="Captura de Atalaya con un equipo de ejemplo: a la izquierda la lista de conversaciones de todos los agentes, arriba los chips de los agentes y dos paneles abiertos en paralelo. Teo pide aprobación para ejecutar un comando mientras Nora revisa una factura.">
+          <div class="app has-needs" id="app" data-step="0" aria-hidden="true">
+            <aside class="a-side">
+              <div class="a-brand"><svg width="18" height="18"><use href="#mark"/></svg>atalaya<span class="conn"></span><span class="sp"></span><span class="icb"><svg class="ic"><use href="#i-panel"/></svg></span></div>
+              <div class="a-search"><svg class="ic"><use href="#i-search"/></svg><span>Buscar conversación</span><span class="kbd">⌘</span><span class="kbd">K</span></div>
+              <div class="a-sec">Conversaciones</div>
+              <div class="a-filters"><span class="on">Todas</span><span>Activas <i>3</i></span><span>Sin leer <i>1</i></span></div>
+              <div class="a-list">
+                <div class="row needs" id="row-teo"><span class="orb md on-fire" style="--o: var(--orb-2)" id="o1"><span class="f"></span></span><div class="r-main"><div class="r-top"><span class="r-agent">Teo</span><span class="r-title">Cargo inesperado en la nube</span></div><div class="r-bot"><span class="r-snip">gcloud billing accounts list</span>
+                  <span class="st needs only s0"><span class="dot"></span>Te necesita</span><span class="st working only s1"><span class="dot"></span>Trabajando</span><span class="st new only s2"><span class="dot"></span></span></div></div></div>
+                <div class="row"><span class="orb md" style="--o: var(--orb-1)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Nora</span><span class="r-title">Factura del proveedor</span></div><div class="r-bot"><span class="r-snip">Cruzando con el pedido</span><span class="st working"><span class="dot"></span>Trabajando</span></div></div></div>
+                <div class="row"><span class="orb md" style="--o: var(--orb-3)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Iris</span><span class="r-title">Caída de ingresos esta semana</span></div><div class="r-bot"><span class="r-snip">2 subagentes revisando pagos</span><span class="st working"><span class="dot"></span>Trabajando</span></div></div></div>
+                <div class="row"><span class="orb md" style="--o: var(--orb-4)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Leo</span><span class="r-title">Cobros pendientes</span><span class="r-time">2 min</span></div><div class="r-bot"><span class="r-snip">Resumen por cliente listo</span><span class="st new"><span class="dot"></span></span></div></div></div>
+                <div class="row ready"><span class="orb md" style="--o: var(--orb-12)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Vera</span><span class="r-title">Candidatos para ventas</span><span class="r-time">ayer</span></div><div class="r-bot"><span class="r-snip">Lista corta de 8 perfiles</span><span class="st ready"><span class="dot"></span></span></div></div></div>
+                <div class="row ready"><span class="orb md" style="--o: var(--orb-10)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Hugo</span><span class="r-title">Respuesta a un partner</span><span class="r-time">lun</span></div><div class="r-bot"><span class="r-snip">Borrador con las condiciones nuevas</span><span class="st ready"><span class="dot"></span></span></div></div></div>
+                <div class="row ready"><span class="orb md" style="--o: var(--orb-7)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Sara</span><span class="r-title">Guion del primer vídeo</span><span class="r-time">vie</span></div><div class="r-bot"><span class="r-snip">Estructura en tres actos</span><span class="st ready"><span class="dot"></span></span></div></div></div>
+              </div>
+            </aside>
+
+            <div class="a-main">
+              <div class="a-top">
+                <div class="chips">
+                  <span class="chip"><span class="orb" style="--o: var(--orb-5)"></span>General</span>
+                  <span class="chip active"><span class="orb" style="--o: var(--orb-1)"></span>Nora</span>
+                  <span class="chip active"><span class="orb on-fire" style="--o: var(--orb-2)" id="o2"><span class="f"></span></span>Teo</span>
+                  <span class="chip"><span class="orb" style="--o: var(--orb-3)"></span>Iris</span>
+                  <span class="chip"><span class="orb" style="--o: var(--orb-4)"></span>Leo</span>
+                  <span class="chip"><span class="orb" style="--o: var(--orb-12)"></span>Vera</span>
+                  <span class="chip"><span class="orb" style="--o: var(--orb-6)"></span>Max</span>
+                  <span class="chip"><span class="orb" style="--o: var(--orb-7)"></span>Sara</span>
+                  <span class="chip"><span class="orb" style="--o: var(--orb-10)"></span>Hugo</span>
+                </div>
+                <span class="inbox-btn"><svg class="ic"><use href="#i-inbox"/></svg><span class="count">1</span></span>
+                <span class="newbtn">Nueva sesión <span class="kbd">⌘</span><span class="kbd">N</span></span>
+              </div>
+              <div class="a-grid">
+                <div class="pane active">
+                  <div class="p-head"><span class="orb on-fire" style="--o: var(--orb-2)" id="o3"><span class="f"></span></span><b>Teo</b><span class="p-title">Cargo inesperado en la nube</span>
+                    <span class="st needs only s0"><span class="dot"></span>Te necesita</span><span class="st working only s1"><span class="dot"></span>Trabajando</span><span class="st new only s2"><span class="dot"></span>Respuesta nueva</span>
+                    <span class="sp"></span><span class="kbd">⌘</span><span class="kbd">1</span></div>
+                  <div class="p-body">
+                    <div class="u">Mira de dónde sale el cargo extra de la nube de este mes.</div>
+                    <div class="a">He localizado el servicio. Para ver el desglose por proyecto necesito listar las cuentas de facturación.</div>
+                    <div class="ask only s0">
+                      <div class="ask-h"><span class="st needs"><span class="dot"></span></span><span class="lbl">Aprobación</span></div>
+                      <div>Teo quiere ejecutar un comando en tu servidor.</div>
+                      <code>gcloud billing accounts list</code>
+                      <div class="ask-actions"><span class="mbtn primary">Aprobar <span class="kbd">↵</span></span><span class="mbtn">Aprobar en esta sesión</span><span class="mbtn ghost">Rechazar</span></div>
+                    </div>
+                    <div class="tool only s1"><span>›</span><code>gcloud</code><span>billing accounts list</span><span class="sp"></span><span class="st working"><span class="dot"></span></span></div>
+                    <div class="a blk only s2">Viene del <b>almacén de datos</b>: consultas programadas que se lanzan cada hora. Te propongo pasarlas a diario.</div>
+                  </div>
+                  <div class="p-comp"><span>Escribe a Teo…</span><div class="bar"><svg class="ic"><use href="#i-clip"/></svg><span class="model">Opus 5.5 <svg class="ic" style="width:12px;height:12px"><use href="#i-down"/></svg></span><span class="sp"></span><span class="send"><svg class="ic"><use href="#i-up"/></svg></span></div></div>
+                </div>
+                <div class="pane">
+                  <div class="p-head"><span class="orb" style="--o: var(--orb-1)"></span><b>Nora</b><span class="p-title">Factura del proveedor</span><span class="st working"><span class="dot"></span>Trabajando</span><span class="sp"></span><span class="ghost">Interrumpir <span class="kbd">⌘</span><span class="kbd">.</span></span></div>
+                  <div class="p-body">
+                    <div class="u">Revisa la factura del proveedor antes de pagarla.</div>
+                    <div class="tool"><span>›</span><code>mail.search</code><span>3 herramientas · 8 s</span></div>
+                    <div class="a">He cruzado la factura con el pedido y el último correo del proveedor:
+                      <ul><li><b>Unidades:</b> coinciden con el pedido.</li><li><b>Precio unitario:</b> el mismo que en la oferta.</li><li><b>Portes e IVA:</b> comprobando<span class="caret"></span></li></ul>
+                    </div>
+                  </div>
+                  <div class="p-comp"><span>Añade algo mientras Nora trabaja…</span><div class="bar"><svg class="ic"><use href="#i-clip"/></svg><span class="model">Opus 5.5 <svg class="ic" style="width:12px;height:12px"><use href="#i-down"/></svg></span><span class="sp"></span><span class="send"><svg class="ic"><use href="#i-up"/></svg></span></div></div>
+                </div>
+              </div>
+
+              <div class="palette" aria-hidden="true">
+                <div class="pal-in"><span class="p">Nueva sesión con</span><span class="q" id="pal-q">le</span><span class="cur"></span><span class="sp"></span><span class="kbd">⌘</span><span class="kbd">N</span></div>
+                <ul class="pal-list">
+                  <li class="on"><span class="orb" style="--o: var(--orb-4)"></span><span class="n">Leo</span><span class="r">Asistente · correo y agenda</span><span class="kbd">↵</span></li>
+                  <li><span class="orb" style="--o: var(--orb-12)"></span><span class="n">Vera</span><span class="r">Ventas · selección</span></li>
+                  <li><span class="orb" style="--o: var(--orb-3)"></span><span class="n">Iris</span><span class="r">Analítica · métricas</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="asi">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><span class="label">Así de sencillo</span><h2>Tres gestos. <span class="dim">Todo el día.</span></h2></div>
+      <p>Atalaya no añade funciones a Hermes. Te quita pasos para que trabajar con varios agentes a la vez sea fluido.</p>
+    </div>
+    <div class="steps">
+      <article class="card step">
+        <span class="step-n">1</span>
+        <h3>Abre</h3>
+        <p>Pulsa ⌘N y escribe el nombre del agente. La sesión se abre al lado de las demás. Nada se cierra.</p>
+        <div class="keys" id="keys">
+          <span class="bigkey">⌘N</span><span class="arrow">→</span><span class="bigkey">no</span><span class="arrow">→</span><span class="bigkey">↵</span>
+          <span class="keys-out" id="keys-out"><span class="orb md" style="--o: var(--orb-1)"></span><span class="hello">Nora, lista.</span></span>
+        </div>
+      </article>
+      <article class="card step">
+        <span class="step-n">2</span>
+        <h3>Mira</h3>
+        <p>Todas tus conversaciones en una lista, de todos los agentes, con su estado. Sabes quién trabaja sin entrar en ninguna.</p>
+        <div class="demo">
+          <div class="row"><span class="orb md" style="--o: var(--orb-1)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Nora</span><span class="r-title">Factura del proveedor</span></div><div class="r-bot"><span class="r-snip">Cruzando con el pedido</span><span class="st working"><span class="dot"></span>Trabajando</span></div></div></div>
+          <div class="row"><span class="orb md" style="--o: var(--orb-4)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Leo</span><span class="r-title">Cobros pendientes</span></div><div class="r-bot"><span class="r-snip">Resumen listo</span><span class="st new"><span class="dot"></span>Respuesta nueva</span></div></div></div>
+          <div class="row ready"><span class="orb md" style="--o: var(--orb-12)"></span><div class="r-main"><div class="r-top"><span class="r-agent">Vera</span><span class="r-title">Candidatos para ventas</span></div><div class="r-bot"><span class="r-snip">Lista corta</span><span class="st ready"><span class="dot"></span>Lista</span></div></div></div>
+        </div>
+      </article>
+      <article class="card step">
+        <span class="step-n">3</span>
+        <h3>Responde</h3>
+        <p>Cuando un agente te necesita, se enciende un fuego. Apruebas o contestas desde ahí y vuelves a lo tuyo.</p>
+        <div class="ask mini">
+          <div class="ask-h"><span class="st needs"><span class="dot"></span></span><span class="lbl">Aprobación</span></div>
+          <div>Teo quiere ejecutar un comando en tu servidor.</div>
+          <div class="ask-actions"><span class="mbtn primary">Aprobar <span class="kbd">↵</span></span><span class="mbtn ghost">Rechazar</span></div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="por-que">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><span class="label">Por qué Atalaya</span><h2>Hermes te da un equipo. <span class="dim">Faltaba la sala de mando.</span></h2></div>
+      <p>Con agentes especializados (finanzas, ingeniería, ventas, un asistente) acabas trabajando con varios a la vez. Los clientes de chat están pensados para hablar con uno cada vez.</p>
+    </div>
+    <div class="why-grid">
+      <article class="card">
+        <span class="label">Hueco 1</span>
+        <h3>Cambiar de agente es cambiar de pantalla</h3>
+        <p>Para hablar con otro perfil sales de la conversación en la que estabas. Lo que tenías abierto se queda atrás y pierdes el hilo.</p>
+      </article>
+      <article class="card">
+        <span class="label">Hueco 2</span>
+        <h3>No ves quién te espera</h3>
+        <p>Un agente pide aprobación, otro termina y un tercero sigue trabajando. No te enteras hasta que entras en cada uno.</p>
+      </article>
+      <article class="card">
+        <span class="label">Hueco 3</span>
+        <h3>Las conversaciones, repartidas</h3>
+        <p>Cada agente guarda las suyas por separado. Para retomar algo tienes que recordar con quién lo hablaste.</p>
+      </article>
+    </div>
+    <div class="compare">
+      <div class="cmp cmp-before">
+        <div class="cmp-head"><span class="label">En un cliente para un agente</span><b class="cmp-time">≈ 10 s</b></div>
+        <ol>
+          <li><span>1</span>Ir a la lista de perfiles</li>
+          <li><span>2</span>Elegir el agente</li>
+          <li><span>3</span>Dejar atrás la conversación abierta</li>
+          <li><span>4</span>Crear la sesión nueva</li>
+          <li><span>5</span>Volver al agente anterior para seguir</li>
+        </ol>
+      </div>
+      <div class="cmp cmp-after">
+        <div class="cmp-head"><span class="label">En Atalaya</span><b class="cmp-time">≈ 1 s</b></div>
+        <div class="keys static"><span class="bigkey">⌘N</span><span class="arrow">→</span><span class="bigkey">no</span><span class="arrow">→</span><span class="bigkey">↵</span></div>
+        <p>Nora se abre en un panel nuevo, al lado de los demás. Nada se cierra, y la bandeja te avisa de quién te necesita.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="como">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><span class="label">Cómo funciona</span><h2>Una conexión fija. <span class="dim">Nada más.</span></h2></div>
+      <p>Atalaya no sustituye a Hermes. Es otra ventana al mismo gateway, así que Telegram, Slack y el cron siguen funcionando igual.</p>
+    </div>
+    <div class="arch">
+      <div class="node"><span class="label">Mac</span><b>Atalaya</b><code>Tauri · ventana nativa</code></div>
+      <div class="node"><span class="label">Puente local</span><b>Un solo socket</b><code>solo escucha en tu Mac</code></div>
+      <div class="node"><span class="label">Conexión</span><b>Local o por SSH</b><code>una sola, fija</code></div>
+      <div class="node"><span class="label">Tu Hermes</span><b>Gateway de Hermes</b><code>en tu Mac o tu servidor</code></div>
+      <div class="node"><span class="label">Equipo</span><b>Tus agentes</b><code>todos los perfiles que tengas</code></div>
+    </div>
+    <p class="arch-note">Un ticket interactivo abre un único WebSocket que sirve a todos los perfiles; cada llamada lleva su <code>profile</code>. El puente solo escucha en tu Mac y rechaza cualquier otro origen.</p>
+  </div>
+</section>
+
+<section class="final" id="acceso">
+  <div class="wrap in">
+    <svg width="52" height="52" aria-hidden="true"><use href="#mark"/></svg>
+    <h2>Sube a la torre.</h2>
+    <p class="lede">Atalaya está en beta privada para macOS. Se conecta al Hermes que ya usas, en tu Mac o en tu servidor, sin cambiar nada de tu configuración.</p>
+    <div class="cta-row" style="justify-content:center"><span class="btn btn-primary" aria-disabled="true">Pedir acceso · pronto</span><a class="btn" href="#asi">Cómo se usa</a></div>
+    <p class="meta">macOS 13 o posterior · Hermes Agent v0.23 o posterior</p>
+  </div>
+  <div class="final-scene" aria-hidden="true">
+    <svg viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice">
+      <rect class="sea-band" x="0" y="160" width="1440" height="54"/>
+      <rect class="sea-band b2" x="0" y="214" width="1440" height="54"/>
+      <rect class="sea-band" x="0" y="268" width="1440" height="52"/>
+      <line class="sea-rule" x1="0" y1="160" x2="1440" y2="160"/>
+      <line class="sea-rule" x1="0" y1="214" x2="1440" y2="214"/>
+      <line class="sea-rule" x1="0" y1="268" x2="1440" y2="268"/>
+      <g class="bob d1"><circle cx="300" cy="150" r="16" fill="var(--orb-1)"/></g>
+      <g class="bob d2"><circle cx="470" cy="200" r="12" fill="var(--orb-2)"/></g>
+      <g class="bob d3"><circle cx="1010" cy="196" r="14" fill="var(--orb-3)"/></g>
+      <g class="bob d4"><circle cx="1180" cy="150" r="10" fill="var(--orb-4)"/></g>
+      <g class="bob"><circle cx="160" cy="240" r="8" fill="var(--orb-12)"/></g>
+      <rect class="tower" x="664" y="48" width="112" height="12" rx="3"/>
+      <rect class="tower" x="678" y="60" width="84" height="260"/>
+      <circle class="fire-halo" cx="720" cy="24" r="15"/>
+      <circle class="fire" cx="720" cy="24" r="15"/>
+    </svg>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <svg width="16" height="16" aria-hidden="true"><use href="#mark"/></svg>
+    <span>Atalaya · interfaz de escritorio para Hermes</span>
+    <span class="sp"></span>
+    <span>Proyecto independiente. No está afiliado a Nous Research ni a Hermes Agent.</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var shot = document.getElementById('shot'), app = document.getElementById('app'), wrap = document.getElementById('shot-wrap');
+
+  // La captura está a tamaño real (1376 × 780); solo se reduce en pantallas más estrechas.
+  function fit() { app.style.setProperty('--s', Math.min(1, shot.clientWidth / 1376)); }
+  fit();
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(shot); else window.addEventListener('resize', fit);
+
+  function tilt() { wrap.classList.toggle('flat', window.scrollY > 60); }
+  window.addEventListener('scroll', tilt, { passive: true }); tilt();
+
+  // Teo: te necesita → trabajando (aprobado) → respuesta nueva + ⌘N para abrir a Leo.
+  var fires = ['o1', 'o2', 'o3'].map(function (id) { return document.getElementById(id); });
+  var row = document.getElementById('row-teo'), sceneTeo = document.getElementById('scene-teo'), q = document.getElementById('pal-q');
+  var step = 0, waits = [3800, 2600, 3400];
+  function paint() {
+    var needs = step === 0;
+    app.setAttribute('data-step', String(step));
+    app.classList.toggle('has-needs', needs);
+    fires.forEach(function (el) { el && el.classList.toggle('on-fire', needs); });
+    row.classList.toggle('needs', needs);
+    row.classList.toggle('sel', !needs);
+    sceneTeo.classList.toggle('needs', needs);
+    if (step === 2 && !reduce) {
+      setTimeout(function () { q.textContent = 'l'; app.classList.add('show-palette'); }, 900);
+      setTimeout(function () { q.textContent = 'le'; }, 1300);
+      setTimeout(function () { app.classList.remove('show-palette'); }, 3100);
+    }
+  }
+  paint();
+  if (!reduce) (function loop() { setTimeout(function () { step = (step + 1) % 3; paint(); loop(); }, waits[step]); })();
+
+  // ⌘N → no → ↵ en la sección de producto
+  var keys = Array.prototype.slice.call(document.querySelectorAll('#keys .bigkey')), out = document.getElementById('keys-out');
+  if (out) {
+    var play = function () {
+      out.classList.remove('show');
+      keys.forEach(function (k, i) { setTimeout(function () { k.classList.add('press'); setTimeout(function () { k.classList.remove('press'); }, 160); }, 500 + i * 650); });
+      setTimeout(function () { out.classList.add('show'); }, 500 + keys.length * 650);
+    };
+    if (reduce) out.classList.add('show'); else { play(); setInterval(play, 5200); }
+  }
+})();
+</script>
