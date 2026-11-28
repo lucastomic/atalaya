@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PanelLeftClose, Search } from 'lucide-react'
 import { actions, useStore, type Conversation } from '../lib/store'
 import { displayName, orbOf } from '../lib/agents'
 import { agoShort, convStatus } from '../lib/status'
-import { ConversationRow, Kbd, Mark, type Status } from '../ui/ds'
+import { ConversationRow, Kbd, Mark, Orb, type Status } from '../ui/ds'
 import { t } from '../lib/i18n'
 
 type Filter = 'all' | 'active' | 'new'
+const AGENTS_KEY = 'atalaya.sidebar.agents'
 interface Row { id: string; profile: string; title: string; snippet: string; ts: number; status: Status; paneKey?: string }
 
 /** Left sidebar (⌘B): the single list of conversations across all agents. */
@@ -18,8 +19,12 @@ export function Sidebar() {
   const loaded = useStore(s => s.convLoaded)
   const conn = useStore(s => s.conn)
   const [filter, setFilter] = useState<Filter>('all')
+  // Agent filter: several can be selected; empty means all. Remembered per viewer.
+  const [agents, setAgents] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(AGENTS_KEY) ?? '[]') } catch { return [] } })
+  useEffect(() => { try { localStorage.setItem(AGENTS_KEY, JSON.stringify(agents)) } catch { /* no storage */ } }, [agents])
+  const toggleAgent = (name: string) => setAgents(a => (a.includes(name) ? a.filter(x => x !== name) : [...a, name]))
 
-  const { shown, counts } = useMemo(() => {
+  const { shown, counts, byAgent } = useMemo(() => {
     const now = Date.now() / 1000
     const list: Row[] = Object.values(conversations).map((c: Conversation) => {
       const pane = panes.find(p => p.sessionId === c.id)
@@ -32,11 +37,20 @@ export function Sidebar() {
       list.push({ id: p.sessionId, profile: p.profile, title: p.title, snippet: '', ts: now, status: convStatus(undefined, p), paneKey: p.key })
     }
     const active = (r: Row) => r.status === 'working' || r.status === 'needs'
+    const byAgent = new Map<string, number>()
+    for (const r of list) byAgent.set(r.profile, (byAgent.get(r.profile) ?? 0) + 1)
+    const inAgents = list.filter(r => !agents.length || agents.includes(r.profile))
     return {
-      counts: { active: list.filter(active).length, new: list.filter(r => r.status === 'new').length },
-      shown: list.filter(r => filter === 'all' || (filter === 'active' ? active(r) : r.status === 'new')).sort((a, b) => b.ts - a.ts)
+      byAgent,
+      counts: { active: inAgents.filter(active).length, new: inAgents.filter(r => r.status === 'new').length },
+      shown: inAgents.filter(r => filter === 'all' || (filter === 'active' ? active(r) : r.status === 'new')).sort((a, b) => b.ts - a.ts)
     }
-  }, [conversations, panes, filter])
+  }, [conversations, panes, filter, agents])
+  // Agents with conversations first (most first); a selected agent always stays visible.
+  const agentChips = useMemo(() => profiles
+    .map(p => ({ name: p.name, n: byAgent.get(p.name) ?? 0 }))
+    .filter(a => a.n > 0 || agents.includes(a.name))
+    .sort((a, b) => b.n - a.n), [profiles, byAgent, agents])
 
   const name = (p: string) => displayName(p, profiles.find(x => x.name === p)?.display_name)
 
@@ -66,11 +80,21 @@ export function Sidebar() {
           </button>
         ))}
       </div>
+      {agentChips.length > 1 && (
+        <div className="side-agents" role="group" aria-label={t('sidebar.agentFilter')}>
+          <button className={`side-agent${agents.length === 0 ? ' is-on' : ''}`} aria-pressed={agents.length === 0} onClick={() => setAgents([])}>{t('sidebar.allAgents')}</button>
+          {agentChips.map(a => (
+            <button key={a.name} className={`side-agent${agents.includes(a.name) ? ' is-on' : ''}`} aria-pressed={agents.includes(a.name)} onClick={() => toggleAgent(a.name)}>
+              <Orb orb={orbOf(a.name)} size="xs" />{name(a.name)}<span className="side-filter-n">{a.n}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="side-list">
         {!loaded && <div className="side-empty">{t('sidebar.loading')}</div>}
         {loaded && shown.length === 0 && (
-          <div className="side-empty">{filter === 'all' ? t('sidebar.emptyAll') : filter === 'active' ? t('sidebar.emptyActive') : t('sidebar.emptyUnread')}</div>
+          <div className="side-empty">{filter === 'active' ? t('sidebar.emptyActive') : filter === 'new' ? t('sidebar.emptyUnread') : agents.length ? t('sidebar.emptyAgents') : t('sidebar.emptyAll')}</div>
         )}
         {shown.map(r => (
           <ConversationRow key={r.id} agent={name(r.profile)} orb={orbOf(r.profile)} title={r.title} snippet={r.snippet}

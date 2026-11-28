@@ -1,4 +1,7 @@
 const en = {
+  'sidebar.agentFilter': 'Filter by agent',
+  'sidebar.allAgents': 'All',
+  'sidebar.emptyAgents': 'No conversations with these agents.',
   'sidebar.untitled': 'Untitled',
   'sidebar.conversations': 'Conversations',
   'sidebar.connOpen': 'Connected to Hermes',
@@ -18,6 +21,9 @@ const en = {
 }
 
 const es: typeof en = {
+  'sidebar.agentFilter': 'Filtrar por agente',
+  'sidebar.allAgents': 'Todos',
+  'sidebar.emptyAgents': 'No hay conversaciones con estos agentes.',
   'sidebar.untitled': 'Sin título',
   'sidebar.conversations': 'Conversaciones',
   'sidebar.connOpen': 'Conectado a Hermes',
