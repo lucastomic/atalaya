@@ -182,13 +182,16 @@ async function gatewayHttp(method: 'GET' | 'PATCH' | 'POST', path: string, profi
   return text ? JSON.parse(text) : {}
 }
 
+const HIDDEN_SOURCES = 'acp,cron,kanban,oneshot,subagent,tool'
 const PROFILE_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i
 const ROW_FIELDS = ['id', 'runtime_revision', 'title', 'preview', 'profile', 'source', 'started_at', 'last_active', 'ended_at', 'message_count', 'unread', 'is_active', 'pinned', 'archived', 'parent_session_id'] as const
 
 /** GET /api/hermes/conversations?profile=x&limit=n — a profile's recent conversations (≈0.4 s). */
 async function conversations(profile: string, limit: number) {
-  // Exclude cron runs (they show under "Scheduled") and subagent runs.
-  const q = new URLSearchParams({ recents_profile: profile, recents_limit: String(limit), recents_exclude: 'cron,subagent', cron_limit: '1', messaging_limit: '1' })
+  // Same automatic sources Hermes Desktop keeps out of its recents: cron runs (shown under
+  // "Scheduled"), kanban dispatcher workers, subagents, one-shot runs, tool and editor (ACP) sessions.
+  // Messaging threads (Telegram, Slack…) stay: Atalaya keeps every conversation in one list.
+  const q = new URLSearchParams({ recents_profile: profile, recents_limit: String(limit), recents_exclude: HIDDEN_SOURCES, cron_limit: '1', messaging_limit: '1' })
   const data = await gatewayHttp('GET', `/api/profiles/sessions/sidebar?${q}`, profile)
   const rows: any[] = data?.recents?.sessions ?? []
   return rows.map(r => Object.fromEntries(ROW_FIELDS.map(k => [k, r[k] ?? null])))
