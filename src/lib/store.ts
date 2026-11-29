@@ -27,7 +27,9 @@ export interface ModelProvider { slug: string; name: string; models: string[]; i
 export interface SentAttachment { name: string; kind: 'image' | 'file'; size?: number; preview?: string; path?: string }
 export interface FileRef { key: string; path: string; profile?: string }
 export interface QueuedMsg { id: string; text: string; attachments?: SentAttachment[]; admissionId?: string; sending?: boolean }
-export interface Ask { rpcId: string | number; method: string; params: any; profile?: string }
+/** Canonical gateways publish approvals/clarifies as events, answered by prompt id (not a request frame). */
+export interface CanonicalPrompt { sessionId: string; profile: string; promptId: string; generation: number }
+export interface Ask { rpcId: string | number; method: string; params: any; profile?: string; canonical?: CanonicalPrompt }
 export interface Pane {
   key: string
   profile: string
@@ -187,6 +189,15 @@ function onEvent(ev: GatewayEvent) {
   if (admission && pane.queued.some(q => q.admissionId === admission)) promoteQueued(pane.key, admission)
 
   switch (ev.type) {
+    case 'approval.request':
+    case 'clarify.request':
+      canonicalAsk(pane.sessionId!, pane.profile, { kind: ev.type.split('.')[0], ...p }, typeof gen === 'number' ? gen : pane.generation)
+      break
+    case 'approval.settled':
+    case 'clarify.settled':
+    case 'approval.cancelled':
+      dropAsk(p.prompt_id ?? p.request_id)
+      break
     case 'message.start':
       patchPane(pane.key, () => ({ status: 'working', thinking: null, turnHasAssistant: false, error: undefined, turnAdmission: admission || undefined }))
       break
@@ -265,8 +276,20 @@ function promoteQueued(key: string, admissionId: string, id?: string) {
   })
 }
 
-function onServerRequest(r: ServerRequest) {
-  const ask: Ask = { rpcId: r.id, method: r.method, params: r.params ?? {} }
+/** `approval.request` / `clarify.request` payload (or a resume `prompts` row) → the ask the UI already renders. */
+function canonicalAsk(sessionId: string, profile: string, prompt: any, fallbackGen?: number) {
+  const generation = typeof prompt.execution_generation === 'number' ? prompt.execution_generation : fallbackGen
+  if (typeof prompt.prompt_id !== 'string' || typeof generation !== 'number') return
+  const kind = prompt.kind === 'clarify' ? 'clarify' : 'approval'
+  const choices = Array.isArray(prompt.choices) ? prompt.choices : []
+  const params = kind === 'clarify'
+    ? { session_id: sessionId, questions: Array.isArray(prompt.questions) ? prompt.questions : [{ qid: prompt.prompt_id, question: prompt.question, choices, multi_select: prompt.multi_select }] }
+    : { session_id: sessionId, request_id: prompt.prompt_id, command: prompt.command, description: prompt.description, choices, allow_permanent: choices.includes('always') }
+  onServerRequest({ id: prompt.prompt_id, method: kind, params }, { sessionId, profile, promptId: prompt.prompt_id, generation })
+}
+
+function onServerRequest(r: ServerRequest, canonical?: CanonicalPrompt) {
+  const ask: Ask = { rpcId: r.id, method: r.method, params: r.params ?? {}, canonical }
   const pane = paneBySession(r.params?.session_id)
   const supported = ['approval', 'clarify', 'sudo', 'secret']
   if (!supported.includes(r.method)) {
@@ -407,10 +430,11 @@ async function attach(pane: Pane, sessionId: string) {
       sessionId: r.session_id ?? sessionId, subscriptionId: r.subscription_id, items,
       status: r.running ? 'working' : 'idle', model: r.info?.model, provider: r.info?.provider, turnHasAssistant: !!inflight?.assistant,
       revision: r.revision, generation: r.execution_generation,
-      queued: (r.info?.pending_submissions ?? [])
+      queued: (r.pending_submissions ?? r.pending ?? r.info?.pending_submissions ?? [])
         .filter((q: any) => q?.status === 'queued' && q.admission_id)
-        .map((q: any) => ({ id: uuid(), text: parseUserMessage(String(q.user ?? '')).text, admissionId: q.admission_id }))
+        .map((q: any) => ({ id: uuid(), text: parseUserMessage(String(q.user ?? q.text ?? '')).text, admissionId: q.admission_id }))
     }))
+    for (const prompt of r.prompts ?? []) canonicalAsk(r.session_id ?? sessionId, pane.profile, prompt, r.execution_generation)
     for (const frame of r.open_requests ?? []) if (frame?.method) onServerRequest({ id: frame.id, method: frame.method, params: frame.params })
     if (get().focused === pane.key) markRead(get().panes.find(x => x.key === pane.key))
   } catch (e) {
@@ -580,8 +604,16 @@ export const actions = {
     persist()
   },
 
-  answer(ask: Ask, result: unknown, paneKey?: string) {
-    gw.respond(ask.rpcId, result)
+  answer(ask: Ask, result: any, paneKey?: string) {
+    if (ask.canonical) {
+      const c = ask.canonical
+      const base = { session_id: c.sessionId, profile: c.profile, execution_generation: c.generation, prompt_id: c.promptId }
+      const answer = ask.method === 'clarify'
+        ? (result?.outcome === 'cancelled' ? '' : String(Object.values(result?.answers ?? {})[0] ?? ''))
+        : undefined
+      const call = ask.method === 'clarify' ? gw.call('clarify.respond', { ...base, answer }) : gw.call('approval.respond', { ...base, choice: result?.choice ?? 'deny' })
+      call.catch(e => { if (paneKey) patchPane(paneKey, x => ({ items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.answerError', { error: e instanceof Error ? e.message : String(e) }), tone: 'error' }] })) })
+    } else gw.respond(ask.rpcId, result)
     dropAsk(ask.rpcId)
     if (paneKey) patchPane(paneKey, x => ({ status: x.asks.length ? 'approval' : 'working' }))
   },
