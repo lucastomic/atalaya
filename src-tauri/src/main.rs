@@ -8,7 +8,10 @@ use std::net::TcpStream;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::webview::NewWindowResponse;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use tauri::webview::{DownloadEvent, NewWindowResponse};
 use tauri::{Manager, RunEvent, TitleBarStyle, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
@@ -45,6 +48,24 @@ fn open_external(url: &Url) {
     if matches!(url.scheme(), "http" | "https" | "mailto") {
         let _ = std::process::Command::new("/usr/bin/open").arg(url.as_str()).spawn();
     }
+}
+
+/// Name for a download: the one the server suggests, else the `path` query's last segment.
+fn download_name(url: &Url, suggested: &PathBuf) -> String {
+    let from_query = url.query_pairs().find(|(k, _)| k == "path").and_then(|(_, v)| v.rsplit('/').next().map(str::to_string));
+    let name = suggested.file_name().map(|n| n.to_string_lossy().to_string()).filter(|n| !n.is_empty() && n != "download" && n != "file")
+        .or(from_query).unwrap_or_else(|| "download".into());
+    // Never let a name climb out of ~/Downloads.
+    name.replace(['/', '\\'], "_").trim_start_matches('.').to_string()
+}
+
+/// ~/Downloads/<name>, adding " (2)", " (3)"… instead of overwriting.
+fn unique_in_downloads(name: &str) -> PathBuf {
+    let dir = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("Downloads");
+    let first = dir.join(name);
+    if !first.exists() { return first; }
+    let (stem, ext) = match name.rsplit_once('.') { Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")), _ => (name.to_string(), String::new()) };
+    (2..).map(|i| dir.join(format!("{stem} ({i}){ext}"))).find(|p| !p.exists()).unwrap()
 }
 
 fn main() {
@@ -108,6 +129,27 @@ fn main() {
                 .on_new_window(|url, _features| {
                     open_external(&url);
                     NewWindowResponse::Deny
+                })
+                // WKWebView needs a destination for each download: save to ~/Downloads and show it in Finder.
+                .on_download({
+                    let pending: Mutex<HashMap<String, PathBuf>> = Mutex::new(HashMap::new());
+                    move |_webview, event| {
+                        match event {
+                            DownloadEvent::Requested { url, destination } => {
+                                let target = unique_in_downloads(&download_name(&url, destination));
+                                pending.lock().unwrap().insert(url.to_string(), target.clone());
+                                *destination = target;
+                            }
+                            DownloadEvent::Finished { url, path, success } => {
+                                let saved = path.or_else(|| pending.lock().unwrap().remove(url.as_str()));
+                                if let (true, Some(p)) = (success, saved) {
+                                    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(p).spawn();
+                                }
+                            }
+                            _ => {}
+                        }
+                        true
+                    }
                 })
                 .build()?;
             Ok(())
