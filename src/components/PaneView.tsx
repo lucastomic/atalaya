@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, FileText, Paperclip, Square, X } from 'lucide-react'
+import { ArrowUp, ChevronDown, ChevronRight, Clock3, FileText, Paperclip, Square, X } from 'lucide-react'
 import { actions, MAX_ATTACHMENT, useStore, type Ask, type Item, type Pane, type ToolCall as Tool } from '../lib/store'
 import { displayName, orbOf, shortRole } from '../lib/agents'
 import { convStatus } from '../lib/status'
@@ -226,6 +226,7 @@ function Composer({ pane, name, focused, pending, setPending, addFiles }: {
 
   return (
     <div className="composer">
+      {pane.queued.length > 0 && <QueueTray pane={pane} name={name} />}
       <div className="composer-box" onClick={e => { if (e.target === e.currentTarget) ref.current?.focus() }}>
         {pending.length > 0 && (
           <div className="pending-atts">
@@ -256,6 +257,34 @@ function Composer({ pane, name, focused, pending, setPending, addFiles }: {
           <button type="button" className="composer-send" aria-label={t('pane.send')} disabled={!canSend} onClick={submit}><ArrowUp size={16} strokeWidth={2} /></button>
         </span>
       </div>
+    </div>
+  )
+}
+
+/** Messages waiting for the agent to finish its current turn. They run in order; each can be withdrawn. */
+function QueueTray({ pane, name }: { pane: Pane; name: string }) {
+  const [open, setOpen] = useState(true)
+  const n = pane.queued.length
+  return (
+    <div className="queue-tray">
+      <button type="button" className="queue-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? <ChevronDown size={14} strokeWidth={1.5} /> : <ChevronRight size={14} strokeWidth={1.5} />}
+        <Clock3 size={14} strokeWidth={1.5} />
+        <span className="queue-title">{tn('pane.queued', n)}</span>
+        <span className="queue-hint">{t('pane.queuedHint', { name })}</span>
+      </button>
+      {open && (
+        <ol className="queue-list">
+          {pane.queued.map(q => (
+            <li key={q.id} className="queue-item">
+              <span className="queue-text" title={q.text}>{q.text || t('pane.queuedFiles')}</span>
+              {!!q.attachments?.length && <span className="queue-atts"><Paperclip size={12} strokeWidth={1.5} />{q.attachments.length}</span>}
+              <button type="button" className="queue-x" aria-label={t('pane.queuedCancel')} title={t('pane.queuedCancel')} disabled={q.sending}
+                onClick={() => actions.cancelQueued(pane.key, q.id)}><X size={12} strokeWidth={1.5} /></button>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   )
 }

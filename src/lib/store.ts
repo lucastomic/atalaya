@@ -26,6 +26,7 @@ export type Item =
 export interface ModelProvider { slug: string; name: string; models: string[]; is_current?: boolean }
 export interface SentAttachment { name: string; kind: 'image' | 'file'; size?: number; preview?: string; path?: string }
 export interface FileRef { key: string; path: string; profile?: string }
+export interface QueuedMsg { id: string; text: string; attachments?: SentAttachment[]; admissionId?: string; sending?: boolean }
 export interface Ask { rpcId: string | number; method: string; params: any; profile?: string }
 export interface Pane {
   key: string
@@ -39,6 +40,10 @@ export interface Pane {
   unread: boolean
   thinking: string | null
   turnHasAssistant: boolean
+  /** Messages sent while the agent works: Hermes runs them as the next turns, in order. */
+  queued: QueuedMsg[]
+  /** Admission id of the turn running now (frames of other admissions, e.g. a cancelled one, are not this turn). */
+  turnAdmission?: string
   model?: string
   provider?: string
   revision?: number
@@ -107,7 +112,7 @@ const patchPane = (key: string, fn: (p: Pane) => Partial<Pane>) =>
 const paneBySession = (sid?: string) => (sid ? get().panes.find(p => p.sessionId === sid) : undefined)
 
 function newPane(profile: string, title = t('store.newSession')): Pane {
-  return { key: uuid(), profile, title, status: 'loading', items: [], asks: [], unread: false, thinking: null, turnHasAssistant: false }
+  return { key: uuid(), profile, title, status: 'loading', items: [], asks: [], unread: false, thinking: null, turnHasAssistant: false, queued: [] }
 }
 
 function addPane(pane: Pane, replace: boolean) {
@@ -178,10 +183,12 @@ function onEvent(ev: GatewayEvent) {
   const focused = get().focused === pane.key
   const gen = (ev as any).execution_generation
   if (typeof gen === 'number' && gen !== pane.generation) patchPane(pane.key, () => ({ generation: gen }))
+  const admission = (ev as any).admission_id
+  if (admission && pane.queued.some(q => q.admissionId === admission)) promoteQueued(pane.key, admission)
 
   switch (ev.type) {
     case 'message.start':
-      patchPane(pane.key, () => ({ status: 'working', thinking: null, turnHasAssistant: false, error: undefined }))
+      patchPane(pane.key, () => ({ status: 'working', thinking: null, turnHasAssistant: false, error: undefined, turnAdmission: admission || undefined }))
       break
     case 'thinking.delta':
       patchPane(pane.key, x => ({ thinking: p.text || x.thinking || '…' }))
@@ -213,6 +220,8 @@ function onEvent(ev: GatewayEvent) {
       })
       break
     case 'message.complete': {
+      // A cancelled queued message also gets a (empty) completion: it is not the running turn.
+      if (admission && pane.turnAdmission && admission !== pane.turnAdmission) break
       const finalText = typeof p.text === 'string' ? p.text : ''
       const failed = p.status === 'error' || !!p.error || !!p.failure_reason
       const interrupted = p.status === 'interrupted' || p.outcome === 'interrupted'
@@ -241,6 +250,19 @@ function onEvent(ev: GatewayEvent) {
       if (typeof p.provider === 'string') patchPane(pane.key, () => ({ provider: p.provider }))
       break
   }
+}
+
+/** A queued message's turn started: it leaves the queue and joins the transcript. */
+function promoteQueued(key: string, admissionId: string, id?: string) {
+  patchPane(key, x => {
+    const q = x.queued.find(m => m.admissionId === admissionId || (id !== undefined && m.id === id))
+    if (!q) return {}
+    return {
+      queued: x.queued.filter(m => m !== q),
+      items: [...endStreaming(x.items), { kind: 'user', id: q.id, text: q.text, attachments: q.attachments }],
+      turnHasAssistant: false
+    }
+  })
 }
 
 function onServerRequest(r: ServerRequest) {
@@ -384,7 +406,10 @@ async function attach(pane: Pane, sessionId: string) {
     patchPane(pane.key, () => ({
       sessionId: r.session_id ?? sessionId, subscriptionId: r.subscription_id, items,
       status: r.running ? 'working' : 'idle', model: r.info?.model, provider: r.info?.provider, turnHasAssistant: !!inflight?.assistant,
-      revision: r.revision, generation: r.execution_generation
+      revision: r.revision, generation: r.execution_generation,
+      queued: (r.info?.pending_submissions ?? [])
+        .filter((q: any) => q?.status === 'queued' && q.admission_id)
+        .map((q: any) => ({ id: uuid(), text: parseUserMessage(String(q.user ?? '')).text, admissionId: q.admission_id }))
     }))
     for (const frame of r.open_requests ?? []) if (frame?.method) onServerRequest({ id: frame.id, method: frame.method, params: frame.params })
     if (get().focused === pane.key) markRead(get().panes.find(x => x.key === pane.key))
@@ -472,9 +497,15 @@ export const actions = {
     if (!pane?.sessionId || (!text.trim() && !files.length)) return
     const sent: SentAttachment[] = files.map(f => ({ name: f.name, kind: f.type.startsWith('image/') ? 'image' : 'file', size: f.size, preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined }))
     const userId = uuid()
-    patchPane(key, x => ({ items: [...x.items, { kind: 'user', id: userId, text, attachments: sent.length ? sent : undefined }], status: 'working', unread: false, error: undefined }))
+    // While the agent works the message waits in the queue (Hermes runs it as the next turn).
+    const busy = pane.status === 'working' || pane.status === 'approval'
+    const attachments = sent.length ? sent : undefined
+    if (busy) patchPane(key, x => ({ queued: [...x.queued, { id: userId, text, attachments, sending: true }], unread: false }))
+    else patchPane(key, x => ({ items: [...x.items, { kind: 'user', id: userId, text, attachments }], status: 'working', unread: false, error: undefined }))
+    const withPath = (list: SentAttachment[] | undefined, i: number, path: string) => list?.map((a, j) => (j === i ? { ...a, path } : a))
     const setPath = (i: number, path: string) => patchPane(key, x => ({
-      items: x.items.map(it => it.kind === 'user' && it.id === userId && it.attachments ? { ...it, attachments: it.attachments.map((a, j) => (j === i ? { ...a, path } : a)) } : it)
+      items: x.items.map(it => it.kind === 'user' && it.id === userId ? { ...it, attachments: withPath(it.attachments, i, path) } : it),
+      queued: x.queued.map(q => (q.id === userId ? { ...q, attachments: withPath(q.attachments, i, path) } : q))
     }))
     try {
       const images: { path: string; mime: string }[] = []
@@ -496,9 +527,38 @@ export const actions = {
         }
       }
       const finalText = [refs.join('\n'), text.trim()].filter(Boolean).join('\n\n') || (images.length ? t('store.imagePrompt') : '')
-      await gw.call('prompt.submit', { session_id: pane.sessionId, profile: pane.profile, text: finalText, input_id: uuid(), ...(images.length ? { attachments: images } : {}) })
+      const r = await gw.call<any>('prompt.submit', { session_id: pane.sessionId, profile: pane.profile, text: finalText, input_id: uuid(), ...(busy ? { queued: true } : {}), ...(images.length ? { attachments: images } : {}) })
+      const admissionId: string | undefined = r?.admission_id ?? undefined
+      // Hermes answers `queued` to every admission (even one that starts right away), so the queue
+      // is only ours when we sent it while busy. Its turn's first frame (same admission id) promotes it.
+      if (busy && r?.status === 'queued' && admissionId) {
+        const startedAlready = get().panes.find(p => p.key === key)?.turnAdmission === admissionId
+        if (startedAlready) promoteQueued(key, admissionId, userId)
+        else patchPane(key, x => ({ queued: x.queued.map(q => (q.id === userId ? { ...q, admissionId, sending: false } : q)) }))
+      } else if (busy) {
+        // Started right away or steered into the current turn: it belongs in the transcript now.
+        patchPane(key, x => {
+          const q = x.queued.find(m => m.id === userId)
+          return q ? { queued: x.queued.filter(m => m !== q), items: [...x.items, { kind: 'user', id: q.id, text: q.text, attachments: q.attachments }] } : {}
+        })
+      }
     } catch (e) {
-      patchPane(key, x => ({ status: 'error', items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.sendError', { error: e instanceof Error ? e.message : String(e) }), tone: 'error' }] }))
+      patchPane(key, x => ({ status: busy ? x.status : 'error', queued: x.queued.filter(q => q.id !== userId), items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.sendError', { error: e instanceof Error ? e.message : String(e) }), tone: 'error' }] }))
+    }
+  },
+
+  /** Takes a message out of the queue before the agent gets to it. */
+  async cancelQueued(key: string, id: string) {
+    const pane = get().panes.find(p => p.key === key)
+    const q = pane?.queued.find(m => m.id === id)
+    if (!pane?.sessionId || !q) return
+    patchPane(key, x => ({ queued: x.queued.filter(m => m.id !== id) }))
+    if (!q.admissionId) return
+    try {
+      const r = await gw.call<any>('prompt.cancel', { session_id: pane.sessionId, profile: pane.profile, admission_id: q.admissionId })
+      if (r?.status === 'started') patchPane(key, x => ({ items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.queueAlreadyStarted'), tone: 'info' }] }))
+    } catch (e) {
+      patchPane(key, x => ({ queued: x.queued.some(m => m.id === id) ? x.queued : [...x.queued, q], items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.queueCancelError', { error: e instanceof Error ? e.message : String(e) }), tone: 'error' }] }))
     }
   },
 

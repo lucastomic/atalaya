@@ -41,6 +41,11 @@ const en = {
   'pane.attach': 'Attach files',
   'pane.attachTitle': 'Attach files (you can also drag or paste them)',
   'pane.interrupt': 'Interrupt',
+  'pane.queued.one': '1 queued',
+  'pane.queued.other': '{n} queued',
+  'pane.queuedHint': 'sent when {name} finishes',
+  'pane.queuedFiles': 'Attachments',
+  'pane.queuedCancel': 'Remove from queue',
   'pane.interruptTitle': 'Interrupt (⌘.)',
 }
 
@@ -87,6 +92,11 @@ const es: typeof en = {
   'pane.attach': 'Adjuntar archivos',
   'pane.attachTitle': 'Adjuntar archivos (también puedes arrastrarlos o pegarlos)',
   'pane.interrupt': 'Interrumpir',
+  'pane.queued.one': '1 en cola',
+  'pane.queued.other': '{n} en cola',
+  'pane.queuedHint': 'se envían cuando {name} termine',
+  'pane.queuedFiles': 'Adjuntos',
+  'pane.queuedCancel': 'Quitar de la cola',
   'pane.interruptTitle': 'Interrumpir (⌘.)',
 }
 
