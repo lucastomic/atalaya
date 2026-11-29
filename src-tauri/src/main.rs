@@ -8,7 +8,8 @@ use std::net::TcpStream;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{Manager, RunEvent, TitleBarStyle, WebviewUrl, WebviewWindowBuilder};
+use tauri::webview::NewWindowResponse;
+use tauri::{Manager, RunEvent, TitleBarStyle, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
@@ -27,6 +28,23 @@ fn wait_for_port(port: u16, timeout: Duration) -> bool {
         std::thread::sleep(Duration::from_millis(60));
     }
     false
+}
+
+/// The UI itself (the bridge) and in-page schemes stay in the window.
+fn is_internal(url: &Url) -> bool {
+    match url.scheme() {
+        "http" | "https" => url.host_str() == Some("127.0.0.1") && url.port() == Some(BRIDGE_PORT),
+        "about" | "blob" | "data" | "tauri" | "ipc" => true,
+        _ => false,
+    }
+}
+
+/// Links in the chat open in the default browser (or mail app). Only web and mail links, never
+/// file:// or custom schemes, so a reply cannot launch arbitrary handlers on the Mac.
+fn open_external(url: &Url) {
+    if matches!(url.scheme(), "http" | "https" | "mailto") {
+        let _ = std::process::Command::new("/usr/bin/open").arg(url.as_str()).spawn();
+    }
 }
 
 fn main() {
@@ -79,6 +97,18 @@ fn main() {
                 // Let files dropped on the window reach the UI (drag and drop onto panels).
                 // Otherwise Tauri intercepts them and the web page never gets the drop event.
                 .disable_drag_drop_handler()
+                // WKWebView ignores target=_blank and would load external pages inside the app:
+                // hand both cases to the system browser.
+                .on_navigation(|url| {
+                    if is_internal(url) { return true; }
+                    open_external(url);
+                    false
+                })
+                // New windows (target=_blank, including the bridge's own file URLs) go to the browser too.
+                .on_new_window(|url, _features| {
+                    open_external(&url);
+                    NewWindowResponse::Deny
+                })
                 .build()?;
             Ok(())
         })
