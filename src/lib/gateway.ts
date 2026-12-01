@@ -14,11 +14,18 @@ export class RpcError extends Error {
 
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
 
+/** Reports connection trouble to the bridge log (~/Library/Logs/Atalaya/bridge.log in the app). */
+function clientLog(message: string) {
+  const w = typeof location === 'undefined' ? 'main' : new URLSearchParams(location.search).get('w') ?? 'main'
+  try { void fetch('/api/hermes/client-log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ window: w, message }) }).catch(() => {}) } catch { /* no fetch */ }
+}
+
 export class Gateway {
   private ws: WebSocket | null = null
   private nextId = 1
   private pending = new Map<string, Pending>()
   private retry = 0
+  private closeReason: string | null = null
   private stopped = false
   private ping: ReturnType<typeof setInterval> | null = null
   state: ConnState = 'idle'
@@ -39,6 +46,8 @@ export class Gateway {
     ws.onmessage = ev => this.handle(ev.data as string)
     ws.onclose = ev => {
       if (this.ws !== ws) return
+      clientLog(`connection closed: ${this.closeReason ?? `code ${ev.code}${ev.reason ? ` ${ev.reason}` : ''}`} (was ${this.state})`)
+      this.closeReason = null
       this.ws = null
       if (this.ping) clearInterval(this.ping)
       for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new Error(t('lib.gw.connectionLost'))) }
@@ -89,8 +98,20 @@ export class Gateway {
     try { await this.call('client.capabilities', { server_requests: true }) } catch { /* older gateways */ }
     this.setState('open', null)
     if (this.ping) clearInterval(this.ping)
+    // A gateway that pauses for a few seconds is not a lost connection: only give up after two
+    // pings in a row go unanswered (~50 s). Reconnecting during a pause would not help anyway.
+    let missed = 0
     this.ping = setInterval(() => {
-      this.call('gateway.ping', {}, 10000).catch(() => { if (this.state === 'open') this.ws?.close() })
+      const t0 = Date.now()
+      this.call('gateway.ping', {}, 20000).then(() => {
+        const ms = Date.now() - t0
+        if (ms > 3000) clientLog(`slow gateway ping: ${ms} ms`)
+        missed = 0
+      }).catch(() => {
+        missed++
+        clientLog(`gateway ping unanswered (${missed} in a row)`)
+        if (missed >= 2 && this.state === 'open') { this.closeReason = 'two pings unanswered'; this.ws?.close() }
+      })
     }, 25000)
     this.onReady()
   }

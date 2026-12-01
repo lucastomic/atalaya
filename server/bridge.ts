@@ -14,7 +14,7 @@ import { spawn, type ChildProcessWithoutNullStreams, type ChildProcess } from 'n
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { connect as tcpConnect } from 'node:net'
 import { readFile, stat } from 'node:fs/promises'
-import { readFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -47,7 +47,19 @@ const ALLOWED_ORIGINS = new Set([
 
 const SSH_OPTS = ['-o', 'BatchMode=yes', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3', '-o', 'ConnectTimeout=10']
 
-const log = (...args: unknown[]) => console.log(`[bridge ${new Date().toISOString().slice(11, 19)}]`, ...args)
+// In the app the bridge also keeps ~/Library/Logs/Atalaya/bridge.log (rotated at 2 MB): without it,
+// a connection drop leaves no trace when Atalaya is opened from the Finder.
+const LOG_FILE = process.env.ATALAYA_DIST ? join(homedir(), 'Library', 'Logs', 'Atalaya', 'bridge.log') : null
+if (LOG_FILE) try { mkdirSync(join(homedir(), 'Library', 'Logs', 'Atalaya'), { recursive: true }) } catch { /* no log dir */ }
+const log = (...args: unknown[]) => {
+  const line = `[bridge ${new Date().toISOString().slice(0, 19).replace('T', ' ')}Z] ${args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ')}`
+  console.log(line)
+  if (!LOG_FILE) return
+  try {
+    if ((statSync(LOG_FILE, { throwIfNoEntry: false })?.size ?? 0) > 2_000_000) renameSync(LOG_FILE, LOG_FILE + '.1')
+    appendFileSync(LOG_FILE, line + '\n')
+  } catch { /* logging never breaks the bridge */ }
+}
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 // ---------------------------------------------------------------- SSH tunnel
@@ -253,6 +265,13 @@ async function handleApi(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'GET' && !origin) { json(res, 403, { error: 'missing origin' }); return }
   const url = new URL(req.url ?? '/', 'http://x')
   try {
+    if (req.method === 'POST' && url.pathname === '/api/hermes/client-log') {
+      // The UI reports why its connection dropped (it cannot write files itself).
+      const { window: win, message } = await readBody(req, 4000)
+      log(`[ui ${String(win ?? '?').slice(0, 20)}]`, String(message ?? '').replace(/[\r\n]+/g, ' ').slice(0, 500))
+      json(res, 200, { ok: true })
+      return
+    }
     if (req.method === 'GET' && url.pathname === '/api/hermes/conversations') {
       const profile = url.searchParams.get('profile') ?? ''
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 30) || 30, 1), 200)
@@ -345,7 +364,12 @@ wss.on('connection', async client => {
   let upstream: WebSocket | null = null
   let closed = false
   client.on('message', data => { if (upstream?.readyState === WebSocket.OPEN) upstream.send(data.toString()); else queue.push(data) })
-  client.on('close', () => { closed = true; upstream?.close() })
+  const opened = Date.now()
+  client.on('close', (code, reason) => {
+    closed = true
+    log(`window socket closed (${code}${reason.toString() ? ' ' + reason.toString() : ''}) after ${Math.round((Date.now() - opened) / 1000)} s`)
+    upstream?.close()
+  })
 
   status(client, 'connecting')
   try {
