@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Inbox, Moon, PanelLeftOpen, Sun } from 'lucide-react'
+import { Inbox, Moon, PanelLeftOpen, Sun, AppWindow } from 'lucide-react'
 import { actions, useStore } from './lib/store'
 import { displayName, orbOf, shortRole } from './lib/agents'
 import { convStatus } from './lib/status'
@@ -9,7 +9,7 @@ import { Launcher, Switcher } from './components/Launcher'
 import { InboxRail } from './components/InboxRail'
 import { Viewer } from './components/Viewer'
 import { AgentChip, Button, Greeting, Mark, type Status } from './ui/ds'
-import { isDesktop, setDockBadge } from './lib/desktop'
+import { canOpenWindows, isDesktop, isMainWindow, setDockBadge } from './lib/desktop'
 import { t, tn } from './lib/i18n'
 
 const cols = (n: number) => (n <= 1 ? 1 : n <= 4 ? 2 : 3)
@@ -42,7 +42,9 @@ export function App() {
   useEffect(() => { document.documentElement.lang = lang }, [lang])
   useEffect(() => { if (isDesktop()) document.documentElement.classList.add('is-desktop') }, [])
   // Dock: what needs you wins; otherwise, unread replies.
-  useEffect(() => { setDockBadge(needs || unread) }, [needs, unread])
+  // One Dock icon for every window: the main one adds up the approvals waiting in the others.
+  const remoteNeeds = useStore(s => Object.values(s.remoteNeeds).reduce((a, b) => a + b, 0))
+  useEffect(() => { if (isMainWindow()) setDockBadge(needs + remoteNeeds || unread) }, [needs, remoteNeeds, unread])
 
   // Dropping files anywhere in the window: never let the browser open the file.
   useEffect(() => {
@@ -59,7 +61,8 @@ export function App() {
       if (!(e.metaKey || e.ctrlKey)) return
       const k = e.key.toLowerCase()
       const f = useStore.getState().focused
-      if (k === 'n') { e.preventDefault(); actions.openLauncher(e.shiftKey) }
+      if (e.code === 'KeyN' && e.altKey) { if (canOpenWindows()) { e.preventDefault(); actions.newWindow() } }
+      else if (k === 'n') { e.preventDefault(); actions.openLauncher(e.shiftKey) }
       else if (k === 'k') { e.preventDefault(); actions.openSwitcher() }
       else if (k === 'i') { e.preventDefault(); actions.toggleInbox() }
       else if (k === 'b') { e.preventDefault(); actions.toggleSidebar() }
@@ -110,6 +113,9 @@ export function App() {
               <Inbox size={16} strokeWidth={1.5} />
               {needs > 0 ? <span className="count-fuego">{needs}</span> : unread > 0 ? <span className="count-neutral">{unread}</span> : null}
             </button>
+            {canOpenWindows() && (
+              <button className="at-icon-btn" onClick={() => actions.newWindow()} aria-label={t('app.newWindow')} title={t('app.newWindowTitle')}><AppWindow size={16} strokeWidth={1.5} /></button>
+            )}
             <Button variant="primary" shortcut={['⌘', 'N']} onClick={() => actions.openLauncher()} disabled={conn !== 'open'}>{t('app.newSession')}</Button>
           </div>
         </header>

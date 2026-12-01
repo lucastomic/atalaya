@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Main window permissions. The UI is served by the local bridge at 127.0.0.1:4319.",
-  "windows": ["main"],
+  "windows": ["main", "w-*"],
   "remote": {
     "urls": ["http://127.0.0.1:4319", "http://127.0.0.1:4319/*"]
   },

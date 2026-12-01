@@ -18,6 +18,7 @@ export function Sidebar() {
   const conversations = useStore(s => s.conversations)
   const loaded = useStore(s => s.convLoaded)
   const conn = useStore(s => s.conn)
+  const elsewhere = useStore(s => s.elsewhere)
   const [filter, setFilter] = useState<Filter>('all')
   // Agent filter: several can be selected; empty means all. Remembered per viewer.
   const [agents, setAgents] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(AGENTS_KEY) ?? '[]') } catch { return [] } })
@@ -99,7 +100,7 @@ export function Sidebar() {
         {shown.map(r => (
           <ConversationRow key={r.id} agent={name(r.profile)} orb={orbOf(r.profile)} title={r.title} snippet={r.snippet}
             time={r.status === 'working' || r.status === 'needs' ? '' : agoShort(r.ts)} status={r.status}
-            selected={!!r.paneKey && r.paneKey === focused} open={!!r.paneKey}
+            selected={!!r.paneKey && r.paneKey === focused} open={!!r.paneKey || !!elsewhere[r.id]} openLabel={!r.paneKey && elsewhere[r.id] ? t('ds.openElsewhere') : undefined}
             onClick={() => (r.paneKey ? actions.focus(r.paneKey) : actions.openExisting(r.profile, { id: r.id, title: r.title }))} />
         ))}
       </div>

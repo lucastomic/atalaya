@@ -61,8 +61,8 @@ export function AgentChip({ name, orb, status, active, count, title, onClick }: 
   )
 }
 
-export function ConversationRow({ agent, orb, title, snippet, time, status, selected, open, onClick }: {
-  agent: string; orb: OrbIndex; title: string; snippet: string; time: string; status: Status; selected?: boolean; open?: boolean; onClick?: () => void
+export function ConversationRow({ agent, orb, title, snippet, time, status, selected, open, openLabel, onClick }: {
+  agent: string; orb: OrbIndex; title: string; snippet: string; time: string; status: Status; selected?: boolean; open?: boolean; openLabel?: string; onClick?: () => void
 }) {
   return (
     <div className={cx('at-row', `at-row-${status}`, selected && 'is-selected')} role="button" tabIndex={0} onClick={onClick}
@@ -76,7 +76,7 @@ export function ConversationRow({ agent, orb, title, snippet, time, status, sele
         </div>
         <div className="at-row-bottom">
           <span className="at-row-snippet">{snippet}</span>
-          {open && <span className="at-row-open">{t('ds.open')}</span>}
+          {open && <span className="at-row-open">{openLabel ?? t('ds.open')}</span>}
           <StatusDot status={status} hideLabel={status !== 'needs' && status !== 'working' && status !== 'error'} />
         </div>
       </div>
@@ -102,8 +102,8 @@ export function InboxItem({ kind, agent, orb, text, detail, time, children, onCl
   )
 }
 
-export function PanelHeader({ agent, orb, title, status, index, active, unread, onInterrupt, onClose }: {
-  agent: string; orb: OrbIndex; title: string; status: Status; index?: number; active?: boolean; unread?: boolean; onInterrupt?: () => void; onClose?: () => void
+export function PanelHeader({ agent, orb, title, status, index, active, unread, onInterrupt, onDetach, onClose }: {
+  agent: string; orb: OrbIndex; title: string; status: Status; index?: number; active?: boolean; unread?: boolean; onInterrupt?: () => void; onDetach?: () => void; onClose?: () => void
 }) {
   return (
     <div className={cx('at-panel-head', active && 'is-active')}>
@@ -114,6 +114,11 @@ export function PanelHeader({ agent, orb, title, status, index, active, unread, 
       <span className="at-panel-spacer" />
       {status === 'working' && onInterrupt && <Button size="sm" variant="ghost" shortcut={['⌘', '.']} onClick={e => { e.stopPropagation(); onInterrupt() }}>{t('ds.interrupt')}</Button>}
       {index ? <Kbd keys={['⌘', String(index)]} /> : null}
+      {onDetach && (
+        <button type="button" className="at-icon-btn" aria-label={t('ds.detachPanel')} title={t('ds.detachPanelHint')} onClick={e => { e.stopPropagation(); onDetach() }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /></svg>
+        </button>
+      )}
       {onClose && (
         <button type="button" className="at-icon-btn" aria-label={t('ds.closePanel')} title={t('ds.closePanelHint')} onClick={e => { e.stopPropagation(); onClose() }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>

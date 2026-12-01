@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { Gateway, bridgeUrl, uuid, type GatewayEvent, type ServerRequest, type ConnState } from './gateway'
 import { setProfileOrder, displayName } from './agents'
-import { notify } from './desktop'
+import { emitAll, focusWindow, isMainWindow, notify, onEvent as onAppEvent, openWindow, windowLabel } from './desktop'
 import { modelLabel } from './models'
 import { parseUserMessage } from './files'
 import { tAll, t, getLang, setLang, type Lang } from './i18n'
@@ -80,9 +80,15 @@ interface State {
   userName: string | null
   /** UI language (system default, overridable via config.json `language`). */
   lang: Lang
+  /** Conversations open in another Atalaya window (session id → window label). */
+  elsewhere: Record<string, string>
+  /** Pending approvals/questions in the other windows (for the Dock badge). */
+  remoteNeeds: Record<string, number>
 }
 
-const STORAGE_KEY = 'atalaya.v1'
+// Each window keeps its own panels; the main one keeps the original key.
+const MAIN_KEY = 'atalaya.v1'
+const STORAGE_KEY = isMainWindow() ? MAIN_KEY : `${MAIN_KEY}.${windowLabel()}`
 export const MAX_ATTACHMENT = 25 * 1024 * 1024
 const readDataUrl = (f: File) => new Promise<string>((resolve, reject) => {
   const r = new FileReader()
@@ -90,18 +96,70 @@ const readDataUrl = (f: File) => new Promise<string>((resolve, reject) => {
   r.onerror = () => reject(r.error ?? new Error(t('store.readFileError')))
   r.readAsDataURL(f)
 })
-const load = (): Partial<Persisted> => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') } catch { return {} } }
+const read = (key: string): Partial<Persisted> => { try { return JSON.parse(localStorage.getItem(key) ?? '{}') } catch { return {} } }
+// A new window starts with the main window's look (theme, rails) and no panels.
+const load = (): Partial<Persisted> => {
+  const own = read(STORAGE_KEY)
+  if (STORAGE_KEY === MAIN_KEY || Object.keys(own).length) return own
+  const { panes: _ignored, ...prefs } = read(MAIN_KEY)
+  return prefs
+}
 const saved = load()
 
 export const useStore = create<State>(() => ({
   conn: 'idle', connError: null, profiles: [], conversations: {}, convLoaded: false, cron: null, panes: [], focused: null,
   launcher: { open: false, replace: false }, switcher: false, theme: saved.theme ?? 'dark', inboxOpen: saved.inboxOpen ?? false, sidebarOpen: saved.sidebarOpen ?? true,
-  viewer: { tabs: [], active: null, width: saved.viewerWidth ?? Math.round(Math.min(760, Math.max(420, (typeof window !== 'undefined' ? window.innerWidth : 1440) * 0.42))) }, orphanAsks: [], modelOptions: {}, droppedFiles: null, userName: null, lang: getLang()
+  viewer: { tabs: [], active: null, width: saved.viewerWidth ?? Math.round(Math.min(760, Math.max(420, (typeof window !== 'undefined' ? window.innerWidth : 1440) * 0.42))) }, orphanAsks: [], modelOptions: {}, droppedFiles: null, userName: null, lang: getLang(), elsewhere: {}, remoteNeeds: {}
 }))
 
 const set = useStore.setState
 const get = useStore.getState
 let gw: Gateway
+
+// ---------------------------------------------------------------- windows
+
+interface Presence { label: string; sessions: string[]; needs: number }
+let lastPresence = ''
+function announce(force = false) {
+  const s = get()
+  const p: Presence = { label: windowLabel(), sessions: s.panes.flatMap(x => (x.sessionId ? [x.sessionId] : [])), needs: s.panes.reduce((n, x) => n + x.asks.length, 0) }
+  const key = JSON.stringify(p)
+  if (!force && key === lastPresence) return
+  lastPresence = key
+  void emitAll('atalaya:presence', p)
+}
+
+function forgetWindow(label: string) {
+  set(s => ({
+    elsewhere: Object.fromEntries(Object.entries(s.elsewhere).filter(([, l]) => l !== label)),
+    remoteNeeds: Object.fromEntries(Object.entries(s.remoteNeeds).filter(([l]) => l !== label))
+  }))
+}
+
+function setupWindows() {
+  const me = windowLabel()
+  onAppEvent<Presence>('atalaya:presence', p => {
+    if (!p || p.label === me) return
+    set(s => ({
+      elsewhere: { ...Object.fromEntries(Object.entries(s.elsewhere).filter(([, l]) => l !== p.label)), ...Object.fromEntries(p.sessions.map(id => [id, p.label])) },
+      remoteNeeds: { ...s.remoteNeeds, [p.label]: p.needs }
+    }))
+  })
+  onAppEvent('atalaya:presence-request', () => announce(true))
+  onAppEvent<{ label: string; sessionId: string }>('atalaya:focus-session', r => {
+    if (r?.label !== me) return
+    const pane = get().panes.find(p => p.sessionId === r.sessionId)
+    if (pane) actions.focus(pane.key)
+  })
+  onAppEvent<string>('atalaya:window-closed', label => {
+    forgetWindow(label)
+    // The main window clears what the closed window had saved.
+    if (isMainWindow() && /^w-[a-z0-9]+$/i.test(label)) { try { localStorage.removeItem(`${MAIN_KEY}.${label}`) } catch { /* no storage */ } }
+  })
+  useStore.subscribe(() => announce())
+  void emitAll('atalaya:presence-request', {})
+  announce(true)
+}
 
 function persist() {
   const s = get()
@@ -453,6 +511,7 @@ async function detach(pane: Pane) {
 export const actions = {
   init() {
     if (gw) return
+    setupWindows()
     gw = new Gateway(bridgeUrl())
     gw.onState = (conn, connError) => set({ conn, connError })
     gw.onEvent = onEvent
@@ -472,6 +531,13 @@ export const actions = {
         } else {
           // Reconnection: resubscribe to the open panes.
           for (const pane of s.panes) if (pane.sessionId) void attach(pane, pane.sessionId)
+        }
+        // A window opened to hold one conversation ("Move to another window").
+        const params = new URLSearchParams(location.search)
+        const openId = params.get('open'), openProfile = params.get('profile')
+        if (openId && openProfile && profiles.some(p => p.name === openProfile)) {
+          if (!get().panes.some(p => p.sessionId === openId)) actions.openExisting(openProfile, { id: openId, title: params.get('title') ?? undefined }, false, true)
+          history.replaceState(null, '', `?w=${windowLabel()}`)
         }
         void refreshAll()
         void loadCron(profiles)
@@ -502,9 +568,17 @@ export const actions = {
     }
   },
 
-  openExisting(profile: string, row: { id: string; title?: string }, replace = false) {
+  openExisting(profile: string, row: { id: string; title?: string }, replace = false, here = false) {
     const already = get().panes.find(p => p.sessionId === row.id)
     if (already) { set({ switcher: false }); actions.focus(already.key); return }
+    // Open in another window: bring that window and panel forward instead of opening it twice.
+    const there = here ? undefined : get().elsewhere[row.id]
+    if (there) {
+      set({ switcher: false })
+      void focusWindow(there)
+      void emitAll('atalaya:focus-session', { label: there, sessionId: row.id })
+      return
+    }
     const pane = newPane(profile, row.title || t('store.untitled'))
     addPane(pane, replace)
     set({ switcher: false })
@@ -698,6 +772,16 @@ export const actions = {
   openSwitcher() { set({ switcher: true, launcher: { open: false, replace: false } }) },
   closeSwitcher() { set({ switcher: false }) },
   setTheme(theme: Theme) { set({ theme }); persist() },
+  /** New empty window (to put on another screen). */
+  newWindow() { void openWindow() },
+  /** Moves a panel to a new window: it opens there and closes here. */
+  moveToWindow(key: string) {
+    const pane = get().panes.find(p => p.key === key)
+    if (!pane?.sessionId) return
+    const target = { sessionId: pane.sessionId, profile: pane.profile, title: pane.title }
+    actions.close(key)
+    void openWindow(target)
+  },
   toggleInbox(open?: boolean) { set(s => ({ inboxOpen: open ?? !s.inboxOpen })); persist() },
   toggleSidebar(open?: boolean) { set(s => ({ sidebarOpen: open ?? !s.sidebarOpen })); persist() },
 

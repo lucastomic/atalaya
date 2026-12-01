@@ -1,4 +1,6 @@
 const en = {
+  'app.newWindow': 'New window',
+  'app.newWindowTitle': 'New window, for another screen (⌥⌘N)',
   'app.titleWorking': 'Atalaya · {n} working',
   'app.working.one': '{n} agent working',
   'app.working.other': '{n} agents working',
@@ -24,6 +26,8 @@ const en = {
 }
 
 const es: typeof en = {
+  'app.newWindow': 'Ventana nueva',
+  'app.newWindowTitle': 'Ventana nueva, para otra pantalla (⌥⌘N)',
   'app.titleWorking': 'Atalaya · {n} trabajando',
   'app.working.one': '{n} agente trabajando',
   'app.working.other': '{n} agentes trabajando',

@@ -5,6 +5,7 @@ import { displayName, orbOf, shortRole } from '../lib/agents'
 import { convStatus } from '../lib/status'
 import { extractMedia, fileUrl } from '../lib/files'
 import { Markdown } from './Markdown'
+import { canOpenWindows } from '../lib/desktop'
 import { Attachments } from './Attachments'
 import { Button, Orb, PanelHeader, StatusDot, ToolCall } from '../ui/ds'
 import { ModelPicker } from './ModelPicker'
@@ -46,7 +47,8 @@ export function PaneView({ paneKey, index }: { paneKey: string; index: number })
       onDrop={e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); setDragging(false); addFiles(Array.from(e.dataTransfer.files)); actions.focus(pane.key) }}>
       {dragging && <div className="drop-hint">{t('pane.dropToAttach', { name })}</div>}
       <PanelHeader agent={name} orb={orb} title={pane.title} status={status} index={index + 1} active={focused}
-        onInterrupt={() => actions.interrupt(pane.key)} onClose={() => actions.close(pane.key)} />
+        onInterrupt={() => actions.interrupt(pane.key)} onClose={() => actions.close(pane.key)}
+        onDetach={canOpenWindows() && pane.sessionId ? () => actions.moveToWindow(pane.key) : undefined} />
 
       <div className="transcript" ref={scroller} onScroll={e => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60 }}>
         {pane.items.length === 0 && pane.status !== 'loading' && !pane.error && (
