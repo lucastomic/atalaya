@@ -62,6 +62,15 @@ const log = (...args: unknown[]) => {
 }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
+// Traffic by kind over the tunnel, summarised once a minute (only minutes above 1 MB).
+const traffic = new Map<string, { n: number; b: number }>()
+const count = (kind: string, bytes: number) => { const e = traffic.get(kind) ?? { n: 0, b: 0 }; e.n++; e.b += bytes; traffic.set(kind, e) }
+setInterval(() => {
+  const total = [...traffic.values()].reduce((a, e) => a + e.b, 0)
+  if (total > 1_048_576) log(`traffic last minute: ${(total / 1048576).toFixed(1)} MB —`, [...traffic].sort((a, b) => b[1].b - a[1].b).slice(0, 6).map(([k, e]) => `${k} ${e.n}× ${(e.b / 1048576).toFixed(1)} MB`).join(' | '))
+  traffic.clear()
+}, 60_000).unref()
+
 // ---------------------------------------------------------------- SSH tunnel
 
 class Tunnel {
@@ -190,6 +199,7 @@ async function gatewayHttp(method: 'GET' | 'PATCH' | 'POST', path: string, profi
     body: body ? JSON.stringify(body) : undefined
   })
   const text = await res.text()
+  count(`http ${path.split('?')[0]}`, text.length)
   if (!res.ok) throw Object.assign(new Error(`Gateway ${res.status}: ${text.slice(0, 200)}`), { status: res.status })
   return text ? JSON.parse(text) : {}
 }
@@ -199,7 +209,19 @@ const PROFILE_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i
 const ROW_FIELDS = ['id', 'runtime_revision', 'title', 'preview', 'profile', 'source', 'started_at', 'last_active', 'ended_at', 'message_count', 'unread', 'is_active', 'pinned', 'archived', 'parent_session_id'] as const
 
 /** GET /api/hermes/conversations?profile=x&limit=n — a profile's recent conversations (≈0.4 s). */
-async function conversations(profile: string, limit: number) {
+// Every window asks for the same lists: share them for a few seconds (and share in-flight requests).
+const convCache = new Map<string, { at: number; rows: Promise<any[]> }>()
+function conversations(profile: string, limit: number) {
+  const key = `${profile}|${limit}`
+  const hit = convCache.get(key)
+  if (hit && Date.now() - hit.at < 8000) return hit.rows
+  const rows = fetchConversationRows(profile, limit)
+  convCache.set(key, { at: Date.now(), rows })
+  rows.catch(() => convCache.delete(key))
+  return rows
+}
+
+async function fetchConversationRows(profile: string, limit: number) {
   // Same automatic sources Hermes Desktop keeps out of its recents: cron runs (shown under
   // "Scheduled"), kanban dispatcher workers, subagents, one-shot runs, tool and editor (ACP) sessions.
   // Messaging threads (Telegram, Slack…) stay: Atalaya keeps every conversation in one list.
@@ -243,6 +265,7 @@ async function serveFile(url: URL, res: ServerResponse) {
   }
   const len = upstream.headers.get('content-length')
   if (len) headers['content-length'] = len
+  count(`file ${type.split(';')[0]}`, Number(len) || 0)
   if (ACTIVE_TYPES.test(type)) headers['content-security-policy'] = 'sandbox allow-scripts allow-popups; default-src * data: blob: \'unsafe-inline\' \'unsafe-eval\''
   res.writeHead(200, headers)
   const { Readable } = await import('node:stream')
@@ -363,7 +386,13 @@ wss.on('connection', async client => {
   const queue: RawData[] = []
   let upstream: WebSocket | null = null
   let closed = false
-  client.on('message', data => { if (upstream?.readyState === WebSocket.OPEN) upstream.send(data.toString()); else queue.push(data) })
+  const methods = new Map<string, string>()  // request id → method, to name large replies in the log
+  client.on('message', data => {
+    const head = data.toString().slice(0, 200)
+    const id = /"id":"([^"]{1,40})"/.exec(head)?.[1], method = /"method":"([^"]{1,60})"/.exec(head)?.[1]
+    if (id && method) { methods.set(id, method); if (methods.size > 500) methods.delete(methods.keys().next().value!) }
+    if (upstream?.readyState === WebSocket.OPEN) upstream.send(data.toString()); else queue.push(data)
+  })
   const opened = Date.now()
   client.on('close', (code, reason) => {
     closed = true
@@ -378,7 +407,28 @@ wss.on('connection', async client => {
     if (closed) { upstream.close(); return }
     log(`socket opened in ${Date.now() - t0} ms`)
     for (const d of queue.splice(0)) upstream.send(d.toString())
-    upstream.on('message', d => { if (client.readyState === WebSocket.OPEN) client.send(d.toString()) })
+    upstream.on('message', d => {
+      const text = d.toString()
+      if (text.length > 2000) {
+        const head = text.slice(0, 300)
+        const method = /"method":"([^"]{1,60})"/.exec(head)?.[1]
+        const id = /"id":"([^"]{1,40})"/.exec(head)?.[1] ?? /"id":"([^"]{1,40})"[^"]*$/.exec(text.slice(-300))?.[1]
+        count(method === 'event' ? `event ${/"type":"([^"]{1,60})"/.exec(head)?.[1] ?? '?'}` : method ?? `reply ${(id && methods.get(id)) ?? '?'}`, text.length)
+      } else count('small frames', text.length)
+      // Big frames hold up everything else on the single SSH connection: note what they are.
+      if (text.length > 256_000) {
+        let m = '?'
+        try {
+          const o = JSON.parse(text)
+          const id = o.id !== undefined ? String(o.id) : undefined
+          m = o.method === 'event' ? `event ${o.params?.type}` : o.method ?? (id ? `reply to ${methods.get(id) ?? id}` : '?')
+          const r = o.result ?? o.params?.payload
+          if (r && typeof r === 'object') m += ` [${Object.keys(r).slice(0, 12).join(',')}]`
+        } catch { /* not JSON */ }
+        log(`large gateway frame: ${(text.length / 1048576).toFixed(1)} MB (${m})`)
+      }
+      if (client.readyState === WebSocket.OPEN) client.send(text)
+    })
     upstream.on('close', (code, reason) => {
       log(`gateway closed the socket (${code} ${reason.toString()})`)
       if (client.readyState === WebSocket.OPEN) client.close(4000, 'upstream closed')

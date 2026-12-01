@@ -235,7 +235,7 @@ function endStreaming(items: Item[]): Item[] {
 // ---------------------------------------------------------------- events
 
 function onEvent(ev: GatewayEvent) {
-  if (ev.type === 'sessions.changed') { scheduleRecents(); return }
+  if (ev.type === 'sessions.changed') { const pr = (ev as any).profile ?? ev.payload?.profile; scheduleRecents(typeof pr === 'string' ? pr : undefined); return }
   if (ev.type === 'request.cancel') { dropAsk(ev.payload?.id ?? (ev as any).id); return }
   const pane = paneBySession(ev.session_id)
   if (!pane) return
@@ -437,22 +437,33 @@ async function loadLive(profiles = get().profiles) {
   }
   set(s => {
     const conversations = { ...s.conversations }
-    for (const [id, c] of Object.entries(conversations)) if (c.running !== running.has(id)) conversations[id] = { ...c, running: running.has(id) }
+    const checked = new Set(profiles.map(p => p.name))
+    for (const [id, c] of Object.entries(conversations)) if (checked.has(c.profile) && c.running !== running.has(id)) conversations[id] = { ...c, running: running.has(id) }
     return { conversations }
   })
 }
 
 let refreshing = false
-async function refreshAll() {
+async function refreshAll(only?: Set<string>) {
   if (refreshing || get().conn !== 'open') return
   refreshing = true
-  try { await loadConversations(); await loadLive() } finally { refreshing = false }
+  const profiles = only ? get().profiles.filter(p => only.has(p.name)) : get().profiles
+  try { await loadConversations(profiles); await loadLive(profiles) } finally { refreshing = false }
 }
 
+// `sessions.changed` names the profile that changed: refresh only that one (a busy agent
+// fires it constantly, and refreshing all 12 profiles each time flooded the SSH tunnel).
 let recentsTimer: ReturnType<typeof setTimeout> | null = null
-function scheduleRecents() {
-  if (recentsTimer) clearTimeout(recentsTimer)
-  recentsTimer = setTimeout(() => { void refreshAll() }, 3000)
+let dirty: Set<string> | 'all' = new Set()
+function scheduleRecents(profile?: string) {
+  if (!profile || dirty === 'all') dirty = 'all'
+  else dirty.add(profile)
+  if (recentsTimer) return
+  recentsTimer = setTimeout(() => {
+    const only = dirty === 'all' ? undefined : dirty
+    dirty = new Set(); recentsTimer = null
+    void refreshAll(only)
+  }, 3000)
 }
 
 /** Marks the conversation as read in Hermes (same as the Desktop does when opening it). */
@@ -551,7 +562,7 @@ export const actions = {
       setLang(c?.language)
       set({ lang: getLang() })
     }).catch(() => {})
-    setInterval(() => { void refreshAll() }, 20000)
+    setInterval(() => { void refreshAll() }, 60000)
     setInterval(() => { void loadCron() }, 120000)
   },
 
