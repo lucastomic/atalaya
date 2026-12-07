@@ -489,6 +489,19 @@ async function loadCron(profiles = get().profiles) {
   set({ cron: all.filter(j => (seen.has(j.job_id) ? false : (seen.add(j.job_id), true))) })
 }
 
+const isPermissionDenied = (e: unknown) => String(e instanceof Error ? e.message : e).includes('permission_denied')
+
+/** A call that needs this socket subscribed to the session (submit, attach). After a reconnection the
+ *  subscription may be missing (or its resume timed out on a slow link) and the gateway answers
+ *  permission_denied: subscribe again and retry once. */
+async function subscribedCall<T = any>(key: string, method: string, params: Record<string, unknown>, timeoutMs?: number): Promise<T> {
+  try { return await gw.call<T>(method, params, timeoutMs) } catch (e) {
+    if (!isPermissionDenied(e)) throw e
+    await resubscribe(key)
+    return gw.call<T>(method, params, timeoutMs)
+  }
+}
+
 /** Subscribes this socket to a pane's session again, without touching what the pane shows. */
 async function resubscribe(key: string) {
   const pane = get().panes.find(p => p.key === key)
@@ -637,22 +650,18 @@ export const actions = {
           images.push({ path: body.path, mime: body.mime ?? f.type })
           setPath(i, body.path)
         } else {
-          const r = await gw.call<any>('file.attach', { session_id: pane.sessionId, profile: pane.profile, data_url: dataUrl, name: f.name }, 300000)
+          let r: any
+          try { r = await subscribedCall(key, 'file.attach', { session_id: pane.sessionId, profile: pane.profile, data_url: dataUrl, name: f.name }, 300000) } catch (e) {
+            if (isPermissionDenied(e)) throw new Error(t('store.attachNotAllowed', { name: f.name }))
+            throw e
+          }
           if (!r?.attached || !r.ref_text) throw new Error(t('store.attachError', { name: f.name }))
           refs.push(r.ref_text)
           if (r.path) setPath(i, r.path)
         }
       }
       const finalText = [refs.join('\n'), text.trim()].filter(Boolean).join('\n\n') || (images.length ? t('store.imagePrompt') : '')
-      const submit = () => gw.call<any>('prompt.submit', { session_id: pane.sessionId, profile: pane.profile, text: finalText, input_id: uuid(), ...(busy ? { queued: true } : {}), ...(images.length ? { attachments: images } : {}) })
-      let r: any
-      try { r = await submit() } catch (e) {
-        // After a reconnection this socket may not be subscribed to the session yet (or the
-        // resubscription failed): the gateway answers permission_denied. Subscribe and retry once.
-        if (!String(e instanceof Error ? e.message : e).includes('permission_denied')) throw e
-        await resubscribe(key)
-        r = await submit()
-      }
+      const r = await subscribedCall(key, 'prompt.submit', { session_id: pane.sessionId, profile: pane.profile, text: finalText, input_id: uuid(), ...(busy ? { queued: true } : {}), ...(images.length ? { attachments: images } : {}) })
       const admissionId: string | undefined = r?.admission_id ?? undefined
       // Hermes answers `queued` to every admission (even one that starts right away), so the queue
       // is only ours when we sent it while busy. Its turn's first frame (same admission id) promotes it.
