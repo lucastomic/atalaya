@@ -489,6 +489,14 @@ async function loadCron(profiles = get().profiles) {
   set({ cron: all.filter(j => (seen.has(j.job_id) ? false : (seen.add(j.job_id), true))) })
 }
 
+/** Subscribes this socket to a pane's session again, without touching what the pane shows. */
+async function resubscribe(key: string) {
+  const pane = get().panes.find(p => p.key === key)
+  if (!pane?.sessionId) return
+  const r = await gw.call<any>('session.resume', { session_id: pane.sessionId, profile: pane.profile, source: 'gui', display_projection: true }, 60000)
+  patchPane(key, () => ({ subscriptionId: r.subscription_id, revision: r.revision, generation: r.execution_generation }))
+}
+
 async function attach(pane: Pane, sessionId: string) {
   try {
     const r = await gw.call<any>('session.resume', { session_id: sessionId, profile: pane.profile, source: 'gui', display_projection: true })
@@ -636,7 +644,15 @@ export const actions = {
         }
       }
       const finalText = [refs.join('\n'), text.trim()].filter(Boolean).join('\n\n') || (images.length ? t('store.imagePrompt') : '')
-      const r = await gw.call<any>('prompt.submit', { session_id: pane.sessionId, profile: pane.profile, text: finalText, input_id: uuid(), ...(busy ? { queued: true } : {}), ...(images.length ? { attachments: images } : {}) })
+      const submit = () => gw.call<any>('prompt.submit', { session_id: pane.sessionId, profile: pane.profile, text: finalText, input_id: uuid(), ...(busy ? { queued: true } : {}), ...(images.length ? { attachments: images } : {}) })
+      let r: any
+      try { r = await submit() } catch (e) {
+        // After a reconnection this socket may not be subscribed to the session yet (or the
+        // resubscription failed): the gateway answers permission_denied. Subscribe and retry once.
+        if (!String(e instanceof Error ? e.message : e).includes('permission_denied')) throw e
+        await resubscribe(key)
+        r = await submit()
+      }
       const admissionId: string | undefined = r?.admission_id ?? undefined
       // Hermes answers `queued` to every admission (even one that starts right away), so the queue
       // is only ours when we sent it while busy. Its turn's first frame (same admission id) promotes it.
