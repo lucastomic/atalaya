@@ -14,7 +14,7 @@ import { t, tn } from '../lib/i18n'
 
 const PAGE = 120
 
-export function PaneView({ paneKey, index }: { paneKey: string; index: number }) {
+export function PaneView({ paneKey, index, span = 1 }: { paneKey: string; index: number; span?: number }) {
   const pane = useStore(s => s.panes.find(p => p.key === paneKey))
   const focused = useStore(s => s.focused === paneKey)
   const profile = useStore(s => s.profiles.find(p => p.name === pane?.profile))
@@ -41,7 +41,7 @@ export function PaneView({ paneKey, index }: { paneKey: string; index: number })
   const streaming = (() => { const l = pane.items[pane.items.length - 1]; return l?.kind === 'assistant' && l.streaming })()
 
   return (
-    <section className={`pane${focused ? ' is-active' : ''}${dragging ? ' is-drop' : ''}`} aria-label={`${name} — ${pane.title}`} onMouseDown={() => actions.focus(pane.key)}
+    <section className={`pane${focused ? ' is-active' : ''}${dragging ? ' is-drop' : ''}`} aria-label={`${name} — ${pane.title}`} style={{ gridColumn: `span ${span}` }} onMouseDown={() => actions.focus(pane.key)}
       onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
       onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false) }}
       onDrop={e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); setDragging(false); addFiles(Array.from(e.dataTransfer.files)); actions.focus(pane.key) }}>

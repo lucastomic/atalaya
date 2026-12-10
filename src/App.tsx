@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Inbox, Moon, PanelLeftOpen, Sun, AppWindow } from 'lucide-react'
 import { actions, useStore } from './lib/store'
 import { displayName, orbOf, shortRole } from './lib/agents'
@@ -11,8 +11,8 @@ import { Viewer } from './components/Viewer'
 import { AgentChip, Button, Greeting, Mark, type Status } from './ui/ds'
 import { canOpenWindows, isDesktop, isMainWindow, setDockBadge } from './lib/desktop'
 import { t, tn } from './lib/i18n'
+import { tile } from './lib/layout'
 
-const cols = (n: number) => (n <= 1 ? 1 : n <= 4 ? 2 : 3)
 const RANK: Record<Status, number> = { needs: 4, working: 3, error: 2, new: 1, ready: 0 }
 
 export function App() {
@@ -128,9 +128,7 @@ export function App() {
                 : <>{t('app.homeHint')}</>} />
             </div>
           ) : (
-            <main className="grid" style={{ gridTemplateColumns: `repeat(${cols(keys.length)}, minmax(0, 1fr))` }}>
-              {keys.map((k, i) => <PaneView key={k} paneKey={k} index={i} />)}
-            </main>
+            <PaneGrid keys={keys} />
           )}
           {viewerOpen && <Viewer />}
           {inboxOpen && <InboxRail />}
@@ -144,6 +142,24 @@ export function App() {
         </div>
       )}
     </div>
+  )
+}
+
+function PaneGrid({ keys }: { keys: string[] }) {
+  const ref = useRef<HTMLElement>(null)
+  const [width, setWidth] = useState(() => window.innerWidth)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const { columns, rows, spans } = tile(keys.length, width)
+  return (
+    <main ref={ref} className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
+      {keys.map((k, i) => <PaneView key={k} paneKey={k} index={i} span={spans[i]} />)}
+    </main>
   )
 }
 

@@ -275,7 +275,7 @@ a.at-btn { text-decoration: none; }
 
 @media (max-width: 1180px) { .inbox { position: absolute; right: 0; top: 52px; bottom: 0; z-index: 6; box-shadow: var(--shadow-pop); } }
 @media (max-width: 1000px) { .viewer { position: absolute; right: 0; top: 52px; bottom: 0; z-index: 5; width: min(100%, 560px) !important; box-shadow: var(--shadow-pop); } }
-@media (max-width: 760px) { .side { display: none; } .grid { grid-template-columns: 1fr !important; } .chips { display: none; } }
+@media (max-width: 760px) { .side { display: none; } .grid { grid-template-columns: 1fr !important; grid-template-rows: none !important; grid-auto-rows: minmax(320px, 1fr) !important; } .grid > .pane { grid-column: auto !important; } .chips { display: none; } }
 
 /* Queued messages: wait above the composer until the agent finishes its turn */
 .queue-tray { border: var(--border-hairline) solid var(--line); border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--surface-sunken, var(--surface)); margin: 0 10px; overflow: hidden; }
