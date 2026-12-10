@@ -699,7 +699,23 @@ export const actions = {
   async interrupt(key: string) {
     const pane = get().panes.find(p => p.key === key)
     if (!pane?.sessionId) return
-    try { await gw.call('session.interrupt', { session_id: pane.sessionId, profile: pane.profile }) } catch { /* already finished */ }
+    const stop = (generation?: number) => gw.call('session.interrupt', { session_id: pane.sessionId, profile: pane.profile, execution_generation: generation })
+    try {
+      await stop(get().panes.find(p => p.key === key)?.generation)
+    } catch (e) {
+      const msg = String(e instanceof Error ? e.message : e)
+      try {
+        // The turn moved on since our last event, or this socket lost its subscription: resume to learn
+        // the live generation, then stop that one.
+        if (!/stale_generation|permission_denied/.test(msg)) throw e
+        await resubscribe(key)
+        await stop(get().panes.find(p => p.key === key)?.generation)
+      } catch (e2) {
+        const st = get().panes.find(p => p.key === key)?.status
+        if (st !== 'working' && st !== 'approval') return // it finished on its own meanwhile
+        patchPane(key, x => ({ items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.interruptError', { error: e2 instanceof Error ? e2.message : String(e2) }), tone: 'error' }] }))
+      }
+    }
   },
 
   close(key: string) {
