@@ -52,7 +52,14 @@ export interface Pane {
   generation?: number
   modelConfirm?: { model: string; provider: string; message: string; token?: string }
   error?: string
+  /** Work the agent started that outlives its turn: delegated children and background shell processes. */
+  subagents: Subagent[]
+  processes: BgProcess[]
 }
+
+export type WorkStatus = 'running' | 'done' | 'failed' | 'stopped'
+export interface Subagent { id: string; goal: string; status: WorkStatus; tool?: string; toolPreview?: string; tools: number; startedAt: number; endedAt?: number; summary?: string; model?: string }
+export interface BgProcess { id: string; command: string; status: WorkStatus; exitCode?: number | null; startedAt: number; endedAt?: number; tail: string }
 
 type Theme = 'dark' | 'light'
 interface Persisted { panes: { profile: string; sessionId: string; title: string }[]; theme: Theme; inboxOpen?: boolean; sidebarOpen?: boolean; viewerWidth?: number }
@@ -172,7 +179,7 @@ const patchPane = (key: string, fn: (p: Pane) => Partial<Pane>) =>
 const paneBySession = (sid?: string) => (sid ? get().panes.find(p => p.sessionId === sid) : undefined)
 
 function newPane(profile: string, title = t('store.newSession')): Pane {
-  return { key: uuid(), profile, title, status: 'loading', items: [], asks: [], unread: false, thinking: null, turnHasAssistant: false, queued: [] }
+  return { key: uuid(), profile, title, status: 'loading', items: [], asks: [], unread: false, thinking: null, turnHasAssistant: false, queued: [], subagents: [], processes: [] }
 }
 
 function addPane(pane: Pane, replace: boolean) {
@@ -246,6 +253,9 @@ function onEvent(ev: GatewayEvent) {
   const admission = (ev as any).admission_id
   if (admission && pane.queued.some(q => q.admissionId === admission)) promoteQueued(pane.key, admission)
 
+  if (ev.type.startsWith('subagent.')) { onSubagent(pane.key, ev.type, p); return }
+  if (ev.type === 'agent.terminal.output') { onTerminalOutput(pane.key, p); return }
+
   switch (ev.type) {
     case 'approval.request':
     case 'clarify.request':
@@ -256,9 +266,16 @@ function onEvent(ev: GatewayEvent) {
     case 'approval.cancelled':
       dropAsk(p.prompt_id ?? p.request_id)
       break
-    case 'message.start':
-      patchPane(pane.key, () => ({ status: 'working', thinking: null, turnHasAssistant: false, error: undefined, turnAdmission: admission || undefined }))
+    case 'message.start': {
+      // Hermes wakes the agent itself when background work ends; say why this turn started.
+      const why = wakeReason(p)
+      patchPane(pane.key, x => ({
+        status: 'working', thinking: null, turnHasAssistant: false, error: undefined, turnAdmission: admission || undefined,
+        items: why ? [...endStreaming(x.items), { kind: 'notice', id: uuid(), text: why, tone: 'info' }] : x.items
+      }))
+      if (p.display_kind === 'process_complete') void loadWork(pane.key)
       break
+    }
     case 'thinking.delta':
       patchPane(pane.key, x => ({ thinking: p.text || x.thinking || '…' }))
       break
@@ -282,6 +299,7 @@ function onEvent(ev: GatewayEvent) {
       })
       break
     case 'tool.complete':
+      if (p.args?.background) void loadWork(pane.key) // a background process just started: learn its id
       patchPane(pane.key, x => {
         let items: Item[] = x.items.map(i => i.kind !== 'tools' ? i : { ...i, tools: i.tools.map(t => t.id === p.tool_id ? { ...t, done: true, duration: p.duration_s ?? undefined, summary: p.summary ?? undefined } : t) })
         if (typeof p.image_path === 'string' && p.image_path) items = [...items, { kind: 'assistant', id: uuid(), text: `MEDIA:${p.image_path}`, streaming: false }]
@@ -319,6 +337,94 @@ function onEvent(ev: GatewayEvent) {
       if (typeof p.provider === 'string') patchPane(pane.key, () => ({ provider: p.provider }))
       break
   }
+}
+
+// ---------------------------------------------------------------- background work
+
+const WAKE_KEYS: Record<string, string> = { async_delegation_complete: 'store.wake.subagent', process_complete: 'store.wake.process' }
+
+/** Why Hermes started a turn on its own (a subagent or a background process ended), in the UI language. */
+function wakeReason(p: any): string {
+  if (!p.display_kind || typeof p.display_text !== 'string') return ''
+  const key = WAKE_KEYS[p.display_kind]
+  if (!key) return p.display_text
+  const what = p.display_text.includes(':') ? p.display_text.slice(p.display_text.indexOf(':') + 1).trim() : ''
+  return t(key, { what })
+}
+
+const SUBAGENT_END: Record<string, WorkStatus> = { completed: 'done', complete: 'done', success: 'done', ok: 'done', failed: 'failed', error: 'failed', timeout: 'failed', interrupted: 'stopped', cancelled: 'stopped', canceled: 'stopped' }
+const TAIL_MAX = 4000
+
+function onSubagent(key: string, type: string, p: any) {
+  const id = typeof p.subagent_id === 'string' ? p.subagent_id : `${p.delegation_id ?? 'sa'}-${p.task_index ?? 0}`
+  patchPane(key, x => {
+    const prev = x.subagents.find(a => a.id === id)
+    const cur: Subagent = prev ?? { id, goal: String(p.goal ?? ''), status: 'running', tools: 0, startedAt: Date.now(), model: p.model ?? undefined }
+    let next: Subagent = { ...cur, goal: cur.goal || String(p.goal ?? '') }
+    if (type === 'subagent.tool') next = { ...next, tool: p.tool_name ?? next.tool, toolPreview: p.tool_preview ?? p.text ?? undefined, tools: next.tools + 1 }
+    if (type === 'subagent.progress' && typeof p.tool_count === 'number') next = { ...next, tools: Math.max(next.tools, p.tool_count) }
+    if (type === 'subagent.complete') {
+      next = { ...next, status: SUBAGENT_END[String(p.status ?? '').toLowerCase()] ?? 'done', endedAt: Date.now(), summary: p.summary ?? p.text ?? undefined, tool: undefined, toolPreview: undefined }
+      if (typeof p.tool_count === 'number') next.tools = p.tool_count
+    }
+    return { subagents: prev ? x.subagents.map(a => a.id === id ? next : a) : [...x.subagents, next] }
+  })
+}
+
+function onTerminalOutput(key: string, p: any) {
+  const id = String(p.process_id ?? '')
+  const chunk = typeof p.chunk === 'string' ? p.chunk : ''
+  if (!id || !chunk) return
+  const pane = get().panes.find(x => x.key === key)
+  if (pane && !pane.processes.some(r => r.id === id)) void loadWork(key)
+  patchPane(key, x => ({ processes: x.processes.map(r => r.id === id ? { ...r, tail: (r.tail + chunk).slice(-TAIL_MAX) } : r) }))
+}
+
+// A negative exit code is a signal (-15 = SIGTERM from Stop): stopped, not failed.
+const PROCESS_END = (status: string, code: unknown, reason: string): WorkStatus =>
+  status === 'running' ? 'running'
+    : /kill|stop|cancel|interrupt/.test(`${status} ${reason}`) || (typeof code === 'number' && code < 0) ? 'stopped'
+      : typeof code === 'number' && code !== 0 ? 'failed' : 'done'
+
+/** Asks Hermes for the conversation's live children and its background processes (both survive a reload). */
+async function loadWork(key: string) {
+  const pane = get().panes.find(x => x.key === key)
+  if (!pane?.sessionId) return
+  const params = { session_id: pane.sessionId, profile: pane.profile }
+  const [subs, procs] = await Promise.all([
+    gw.call<any>('subagent.list', params, 20000).catch(() => null),
+    gw.call<any>('process.list', params, 20000).catch(() => null)
+  ])
+  patchPane(key, x => {
+    const out: Partial<Pane> = {}
+    if (subs && Array.isArray(subs.subagents)) {
+      const live = new Map<string, any>(subs.subagents.map((r: any) => [String(r.subagent_id), r]))
+      const merged = x.subagents.map(a => {
+        const r = live.get(a.id)
+        if (r) return { ...a, tool: r.last_tool ?? a.tool, tools: Math.max(a.tools, r.tool_count ?? 0) }
+        // Not live any more and we never saw it end: it finished while we were away.
+        return a.status === 'running' ? { ...a, status: 'done' as WorkStatus, endedAt: Date.now() } : a
+      })
+      for (const [id, r] of live) if (!merged.some(a => a.id === id)) merged.push({
+        id, goal: String(r.goal ?? ''), status: 'running', tool: r.last_tool ?? undefined, tools: r.tool_count ?? 0,
+        startedAt: typeof r.started_at === 'number' ? r.started_at * 1000 : Date.now(), model: r.model ?? undefined
+      })
+      out.subagents = merged
+    }
+    if (procs && Array.isArray(procs.processes)) {
+      out.processes = procs.processes.map((r: any): BgProcess => {
+        const prev = x.processes.find(q => q.id === r.session_id)
+        const status = PROCESS_END(String(r.status ?? ''), r.exit_code, String(r.completion_reason ?? ''))
+        return {
+          id: String(r.session_id), command: String(r.command ?? ''), status, exitCode: r.exit_code,
+          startedAt: typeof r.started_epoch === 'number' ? r.started_epoch * 1000 : prev?.startedAt ?? Date.now(),
+          endedAt: typeof r.exited_at === 'number' ? r.exited_at * 1000 : undefined,
+          tail: (typeof r.output_tail === 'string' && r.output_tail.length >= (prev?.tail.length ?? 0) ? r.output_tail : prev?.tail ?? '').slice(-TAIL_MAX)
+        }
+      })
+    }
+    return out
+  })
 }
 
 /** A queued message's turn started: it leaves the queue and joins the transcript. */
@@ -525,6 +631,7 @@ async function attach(pane: Pane, sessionId: string) {
         .map((q: any) => ({ id: uuid(), text: parseUserMessage(String(q.user ?? q.text ?? '')).text, admissionId: q.admission_id }))
     }))
     for (const prompt of r.prompts ?? []) canonicalAsk(r.session_id ?? sessionId, pane.profile, prompt, r.execution_generation)
+    void loadWork(pane.key)
     for (const frame of r.open_requests ?? []) if (frame?.method) onServerRequest({ id: frame.id, method: frame.method, params: frame.params })
     if (get().focused === pane.key) markRead(get().panes.find(x => x.key === pane.key))
   } catch (e) {
@@ -716,6 +823,30 @@ export const actions = {
         patchPane(key, x => ({ items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.interruptError', { error: e2 instanceof Error ? e2.message : String(e2) }), tone: 'error' }] }))
       }
     }
+  },
+
+  async stopSubagent(key: string, id: string) {
+    const pane = get().panes.find(p => p.key === key)
+    if (!pane?.sessionId) return
+    try { await gw.call('subagent.interrupt', { session_id: pane.sessionId, profile: pane.profile, subagent_id: id }) } catch (e) {
+      patchPane(key, x => ({ items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.stopWorkError', { error: e instanceof Error ? e.message : String(e) }), tone: 'error' }] }))
+    }
+  },
+
+  async killProcess(key: string, id: string) {
+    const pane = get().panes.find(p => p.key === key)
+    if (!pane?.sessionId) return
+    try { await gw.call('process.kill', { session_id: pane.sessionId, profile: pane.profile, process_id: id }) } catch (e) {
+      patchPane(key, x => ({ items: [...x.items, { kind: 'notice', id: uuid(), text: t('store.stopWorkError', { error: e instanceof Error ? e.message : String(e) }), tone: 'error' }] }))
+    }
+    void loadWork(key)
+  },
+
+  refreshWork(key: string) { void loadWork(key) },
+
+  /** Drops finished subagents and processes from the panel (Hermes keeps the record). */
+  clearFinishedWork(key: string) {
+    patchPane(key, x => ({ subagents: x.subagents.filter(a => a.status === 'running'), processes: x.processes.filter(r => r.status === 'running') }))
   },
 
   close(key: string) {

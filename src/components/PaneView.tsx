@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, ChevronDown, ChevronRight, Clock3, FileText, Paperclip, Square, X } from 'lucide-react'
-import { actions, MAX_ATTACHMENT, useStore, type Ask, type Item, type Pane, type ToolCall as Tool } from '../lib/store'
+import { ArrowUp, Bot, Check, ChevronDown, ChevronRight, Clock3, FileText, Paperclip, Square, SquareTerminal, X } from 'lucide-react'
+import { actions, MAX_ATTACHMENT, useStore, type Ask, type Item, type Pane, type ToolCall as Tool, type Subagent, type BgProcess, type WorkStatus } from '../lib/store'
 import { displayName, orbOf, shortRole } from '../lib/agents'
 import { convStatus } from '../lib/status'
 import { extractMedia, fileUrl } from '../lib/files'
@@ -228,6 +228,7 @@ function Composer({ pane, name, focused, pending, setPending, addFiles }: {
 
   return (
     <div className="composer">
+      {(pane.subagents.length > 0 || pane.processes.length > 0) && <WorkTray pane={pane} />}
       {pane.queued.length > 0 && <QueueTray pane={pane} name={name} />}
       <div className="composer-box" onClick={e => { if (e.target === e.currentTarget) ref.current?.focus() }}>
         {pending.length > 0 && (
@@ -264,6 +265,83 @@ function Composer({ pane, name, focused, pending, setPending, addFiles }: {
 }
 
 /** Messages waiting for the agent to finish its current turn. They run in order; each can be withdrawn. */
+const elapsed = (from: number, to: number) => {
+  const s = Math.max(0, Math.round((to - from) / 1000))
+  return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
+}
+
+function WorkState({ status }: { status: WorkStatus }) {
+  if (status === 'running') return <span className="work-dot is-running" aria-label={t('pane.work.running')} />
+  if (status === 'done') return <Check size={12} strokeWidth={2} className="work-ok" aria-label={t('pane.work.done')} />
+  return <X size={12} strokeWidth={2} className={status === 'failed' ? 'work-bad' : 'work-muted'} aria-label={t(status === 'failed' ? 'pane.work.failed' : 'pane.work.stopped')} />
+}
+
+/** Delegated subagents and background processes: they keep going after the turn ends. */
+function WorkTray({ pane }: { pane: Pane }) {
+  const [open, setOpen] = useState(true)
+  const [shown, setShown] = useState<string | null>(null)
+  const [now, setNow] = useState(Date.now())
+  const running = pane.subagents.filter(a => a.status === 'running').length + pane.processes.filter(r => r.status === 'running').length
+  const finished = pane.subagents.length + pane.processes.length - running
+  useEffect(() => {
+    if (!running) return
+    const tick = setInterval(() => setNow(Date.now()), 1000)
+    // A process may end without telling us (no notify): ask now and then while anything runs.
+    const poll = setInterval(() => actions.refreshWork(pane.key), 15000)
+    return () => { clearInterval(tick); clearInterval(poll) }
+  }, [running, pane.key])
+  const summary = [
+    pane.subagents.length ? tn('pane.work.subagents', pane.subagents.length) : '',
+    pane.processes.length ? tn('pane.work.processes', pane.processes.length) : ''
+  ].filter(Boolean).join(' · ')
+  return (
+    <div className="queue-tray work-tray">
+      <div className="queue-head-row">
+        <button type="button" className="queue-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? <ChevronDown size={14} strokeWidth={1.5} /> : <ChevronRight size={14} strokeWidth={1.5} />}
+          {running ? <span className="work-dot is-running" /> : <Check size={14} strokeWidth={1.5} />}
+          <span className="queue-title">{running ? tn('pane.work.runningCount', running) : t('pane.work.allDone')}</span>
+          <span className="queue-hint">{summary}</span>
+        </button>
+        {finished > 0 && <button type="button" className="work-clear" onClick={() => actions.clearFinishedWork(pane.key)}>{t('pane.work.clear')}</button>}
+      </div>
+      {open && (
+        <ul className="queue-list work-list">
+          {pane.subagents.map((a: Subagent) => (
+            <li key={a.id} className={`work-item is-${a.status}`}>
+              <div className="work-row">
+                <WorkState status={a.status} />
+                <Bot size={13} strokeWidth={1.5} className="work-kind" />
+                <span className="work-main" title={a.goal}>{a.goal || a.id}</span>
+                <span className="work-meta">{elapsed(a.startedAt, a.endedAt ?? now)}</span>
+                {a.status === 'running' && <button type="button" className="queue-x" aria-label={t('pane.work.stop')} title={t('pane.work.stop')} onClick={() => actions.stopSubagent(pane.key, a.id)}><Square size={9} fill="currentColor" strokeWidth={0} /></button>}
+              </div>
+              <div className="work-sub">
+                {a.status === 'running'
+                  ? (a.tool ? <>{t('pane.work.using', { tool: a.tool })}{a.toolPreview ? <span className="work-preview"> · {a.toolPreview}</span> : null}</> : t('pane.work.thinking'))
+                  : (a.summary ? <span className="work-preview" title={a.summary}>{a.summary}</span> : null)}
+                {a.tools > 0 && <span className="work-count">{tn('pane.work.tools', a.tools)}</span>}
+              </div>
+            </li>
+          ))}
+          {pane.processes.map((r: BgProcess) => (
+            <li key={r.id} className={`work-item is-${r.status}`}>
+              <div className="work-row">
+                <WorkState status={r.status} />
+                <SquareTerminal size={13} strokeWidth={1.5} className="work-kind" />
+                <button type="button" className="work-main work-cmd" title={r.command} aria-expanded={shown === r.id} onClick={() => setShown(shown === r.id ? null : r.id)}>{r.command}</button>
+                <span className="work-meta">{r.status === 'running' ? elapsed(r.startedAt, now) : r.exitCode != null ? t('pane.work.exit', { code: r.exitCode }) : elapsed(r.startedAt, r.endedAt ?? now)}</span>
+                {r.status === 'running' && <button type="button" className="queue-x" aria-label={t('pane.work.kill')} title={t('pane.work.kill')} onClick={() => actions.killProcess(pane.key, r.id)}><Square size={9} fill="currentColor" strokeWidth={0} /></button>}
+              </div>
+              {shown === r.id && <pre className="work-tail">{r.tail.trim() || t('pane.work.noOutput')}</pre>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function QueueTray({ pane, name }: { pane: Pane; name: string }) {
   const [open, setOpen] = useState(true)
   const n = pane.queued.length
