@@ -85,7 +85,7 @@ Crea `~/.config/atalaya/config.json`:
 
 | Campo | Para qué | Por defecto |
 |---|---|---|
-| `sshHost` | Host o alias de `~/.ssh/config` donde corre Hermes. La clave no debe pedir contraseña (o tiene que estar en el agente SSH). | `hermes` |
+| `sshHost` | Host o alias de `~/.ssh/config` donde corre Hermes. La clave no debe pedir contraseña (o tiene que estar en el agente SSH). `"local"` si el puente corre en el propio servidor de Hermes (sin túnel). | `hermes` |
 | `hermesBin` | Ruta del ejecutable de Hermes en el servidor. | `$HOME/.local/bin/hermes` |
 | `name` | Tu nombre para el saludo de la pantalla de inicio. | sin nombre |
 | `language` | Idioma de la interfaz: `"en"` o `"es"`. | el del sistema |
@@ -97,7 +97,12 @@ Las variables `ATALAYA_SSH_HOST`, `ATALAYA_HERMES_BIN`, `ATALAYA_NAME` y `ATALAY
 ```bash
 npm run dev        # puente + interfaz con recarga en http://127.0.0.1:5173
 npm run build && npm start   # versión compilada en http://127.0.0.1:4317
+npm test           # pruebas unitarias (modo equipo)
 ```
+
+### Modo equipo
+
+Atalaya también puede correr **en el servidor de Hermes** y servir la interfaz web a varias personas. Cada una entra con su nombre y contraseña, solo ve los agentes (perfiles) que le permitas, y todo lo que hace queda en un registro de auditoría. Está apagado salvo que exista `~/.config/atalaya/team.json`. Los usuarios se gestionan con `npm run team -- add ana --profiles equipo`. Cómo ponerlo en marcha, el archivo de equipo, qué filtra el puente y qué **no** protege (un agente con herramientas de terminal o de archivos puede leer los datos de otros perfiles) están en [docs/team-mode.md](docs/team-mode.md) (en inglés).
 
 ## Cómo funciona
 
@@ -118,6 +123,7 @@ flowchart LR
 | Pieza | Dónde |
 |---|---|
 | Puente: túnel, tickets, WebSocket y rutas HTTP | `server/bridge.ts` |
+| Modo equipo: accesos, filtro, auditoría y CLI de usuarios | `server/team/` |
 | Cliente JSON-RPC, estado y eventos | `src/lib/gateway.ts`, `src/lib/store.ts` |
 | Interfaz | `src/components/`, `src/ui/ds.tsx` |
 | App nativa (lanza el puente como *sidecar*) | `src-tauri/` |
@@ -142,6 +148,7 @@ flowchart LR
 | Archivos | HTTP `GET /api/files/download?path=` |
 | Directo | eventos `message.start`, `message.delta`, `tool.start`, `tool.complete`, `message.complete`… |
 | Te necesita | peticiones del servidor `approval`, `clarify`, `sudo` y `secret` |
+| El modo equipo depende de | que las sesiones estén aisladas por perfil y que eventos y peticiones del servidor solo lleguen a quien sigue la sesión (ver [docs/team-mode.md](docs/team-mode.md#what-the-gateway-does-and-what-the-bridge-relies-on)) |
 
 </details>
 

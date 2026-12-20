@@ -85,7 +85,7 @@ Create `~/.config/atalaya/config.json`:
 
 | Field | What it does | Default |
 |---|---|---|
-| `sshHost` | Host or `~/.ssh/config` alias where Hermes runs. The key must not ask for a passphrase (or must be loaded in the SSH agent). | `hermes` |
+| `sshHost` | Host or `~/.ssh/config` alias where Hermes runs. The key must not ask for a passphrase (or must be loaded in the SSH agent). `"local"` when the bridge runs on the Hermes server itself (no tunnel). | `hermes` |
 | `hermesBin` | Path to the Hermes executable on the server. | `$HOME/.local/bin/hermes` |
 | `name` | Your name, for the greeting on the home screen. | no name |
 | `language` | Interface language: `"en"` or `"es"`. | system language |
@@ -97,7 +97,12 @@ The `ATALAYA_SSH_HOST`, `ATALAYA_HERMES_BIN`, `ATALAYA_NAME` and `ATALAYA_LANG` 
 ```bash
 npm run dev        # bridge + UI with hot reload at http://127.0.0.1:5173
 npm run build && npm start   # production build at http://127.0.0.1:4317
+npm test           # unit tests (team mode)
 ```
+
+### Team mode
+
+Atalaya can also run **on the Hermes server** and serve the web UI to several people. Each person logs in with their own name and password and sees only the agents (profiles) you allow them, and everything they do goes to an audit log. It is off unless `~/.config/atalaya/team.json` exists. Manage users with `npm run team -- add ana --profiles equipo`. Setup, the team file, what the bridge filters, and what it does **not** protect (agents with terminal or file tools can read other profiles' data) are in [docs/team-mode.md](docs/team-mode.md).
 
 ## How it works
 
@@ -118,6 +123,7 @@ flowchart LR
 | Part | Where |
 |---|---|
 | Bridge: tunnel, tickets, WebSocket and HTTP routes | `server/bridge.ts` |
+| Team mode: logins, filter, audit log, user CLI | `server/team/` |
 | JSON-RPC client, state and events | `src/lib/gateway.ts`, `src/lib/store.ts` |
 | Interface | `src/components/`, `src/ui/ds.tsx` |
 | Native app (launches the bridge as a *sidecar*) | `src-tauri/` |
@@ -142,6 +148,7 @@ flowchart LR
 | Files | HTTP `GET /api/files/download?path=` |
 | Live | events `message.start`, `message.delta`, `tool.start`, `tool.complete`, `message.complete`… |
 | Needs you | server requests `approval`, `clarify`, `sudo` and `secret` |
+| Team mode relies on | per-profile session scoping, events and server requests sent only to a session's subscribers (see [docs/team-mode.md](docs/team-mode.md#what-the-gateway-does-and-what-the-bridge-relies-on)) |
 
 </details>
 
