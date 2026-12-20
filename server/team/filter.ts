@@ -59,7 +59,7 @@ const int: Check = v => Number.isSafeInteger(v)
 const bool: Check = v => typeof v === 'boolean'
 const oneOf = (...xs: unknown[]): Check => v => xs.includes(v)
 const shape = (fields: Record<string, [Check, boolean]>): Check => v =>
-  isObj(v) && Object.keys(v).every(k => k in fields) && Object.entries(fields).every(([k, [check, required]]) => (k in v ? check(v[k]) : !required))
+  isObj(v) && Object.keys(v).every(k => Object.hasOwn(fields, k)) && Object.entries(fields).every(([k, [check, required]]) => (Object.hasOwn(v, k) ? check(v[k]) : !required))
 
 type Spec = {
   /** Needs an allowed `profile` param. */
@@ -230,7 +230,8 @@ export class TeamFilter {
     const fields: Record<string, [Check, boolean]> = { ...spec.params }
     if (spec.profile) fields.profile = [() => true, true]
     if (spec.session) fields.session_id = [SESSION_ID, true]
-    for (const k of Object.keys(params)) if (!(k in fields)) return this.deny(id, 'invalid_params', { method }, 4003, `unexpected param "${k}"`)
+    // Own keys only: `k in fields` would let `constructor`, `toString`… through.
+    for (const k of Object.keys(params)) if (!Object.hasOwn(fields, k)) return this.deny(id, 'invalid_params', { method }, 4003, `unexpected param "${k}"`)
     const profile = params.profile
     if (spec.profile) {
       if (profile === undefined) return this.deny(id, 'profile_required', { method })
@@ -238,7 +239,7 @@ export class TeamFilter {
     }
     for (const [k, [check, required]] of Object.entries(fields)) {
       if (k === 'profile') continue
-      if (k in params ? !check(params[k]) : required) return this.deny(id, 'invalid_params', { method, profile: profile as string }, 4003, `invalid param "${k}"`)
+      if (Object.hasOwn(params, k) ? !check(params[k]) : required) return this.deny(id, 'invalid_params', { method, profile: profile as string }, 4003, `invalid param "${k}"`)
     }
 
     const sid = params.session_id as string | undefined

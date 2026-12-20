@@ -104,6 +104,17 @@ describe('client → gateway: denials', () => {
     }
   })
 
+  test('inherited property names are not accepted as params', () => {
+    const { f } = setup()
+    attach(f, 's1')
+    for (const k of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      const raw = `{"jsonrpc":"2.0","id":"p-${k}","method":"model.options","params":{"profile":"equipo","${k}":{"x":1}}}`
+      assert.equal(reason(f.fromClient(raw)), 'invalid_params', k)
+      const nested = `{"jsonrpc":"2.0","id":"n-${k}","method":"session.mutate","params":{"session_id":"s1","profile":"equipo","request_id":"r","operation":"model","payload":{"model":"m","provider":"p","${k}":1}}}`
+      assert.equal(reason(f.fromClient(nested)), 'invalid_params', `payload.${k}`)
+    }
+  })
+
   test('session.mutate other than model and file.attach with a path are refused', () => {
     const { f } = setup()
     attach(f, 's1')
