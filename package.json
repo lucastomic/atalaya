@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit -p .",
     "build:bridge": "esbuild server/bridge.ts --bundle --platform=node --format=esm --target=es2022 --external:bufferutil --external:utf-8-validate --outfile=build/bridge.mjs --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\" && deno compile --allow-all --no-npm --output src-tauri/binaries/atalaya-bridge-aarch64-apple-darwin build/bridge.mjs",
     "app": "tauri build --bundles app",
-    "app:dmg": "tauri build"
+    "app:dmg": "tauri build",
+    "test": "tsx --test server/team/*.test.ts",
+    "team": "tsx server/team/cli.ts"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",
