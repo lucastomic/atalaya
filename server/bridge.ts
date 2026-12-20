@@ -23,7 +23,7 @@ import { WebSocket, WebSocketServer, type RawData } from 'ws'
 
 /**
  * Local config: ~/.config/atalaya/config.json (or the path in ATALAYA_CONFIG).
- *   { "sshHost": "my-server", "hermesBin": "$HOME/.local/bin/hermes", "name": "Ana", "language": "en" | "es" }
+ *   { "sshHost": "my-server" | "local", "hermesBin": "$HOME/.local/bin/hermes", "name": "Ana", "language": "en" | "es" }
  * Environment variables (ATALAYA_SSH_HOST, ATALAYA_NAME, ATALAYA_LANG, ...) override the file.
  */
 type LocalConfig = { sshHost?: string; hermesBin?: string; name?: string; language?: string }
@@ -31,8 +31,12 @@ const CONFIG_PATH = process.env.ATALAYA_CONFIG ?? join(homedir(), '.config', 'at
 const CONFIG: LocalConfig = (() => { try { return JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) } catch { return {} } })()
 
 const SSH_HOST = process.env.ATALAYA_SSH_HOST ?? CONFIG.sshHost ?? 'hermes'
+// "local": the bridge runs on the Hermes server itself (no SSH tunnel; see docs/team-mode.md).
+const LOCAL = SSH_HOST === 'local'
 const REMOTE_PORT = Number(process.env.ATALAYA_REMOTE_PORT ?? 9120)
 const TUNNEL_PORT = Number(process.env.ATALAYA_TUNNEL_PORT ?? 19130)
+/** Where the gateway answers from this machine: the tunnel's end, or the gateway itself in local mode. */
+const GATEWAY_PORT = LOCAL ? REMOTE_PORT : TUNNEL_PORT
 const BRIDGE_PORT = Number(process.env.ATALAYA_BRIDGE_PORT ?? 4317)
 const HERMES_BIN = process.env.ATALAYA_HERMES_BIN ?? CONFIG.hermesBin ?? '$HOME/.local/bin/hermes'
 // In the desktop app, Tauri passes ATALAYA_DIST with the path to the built UI.
@@ -78,6 +82,7 @@ class Tunnel {
   private starting: Promise<void> | null = null
 
   ensure(): Promise<void> {
+    if (LOCAL) return Promise.resolve()
     if (this.proc && this.proc.exitCode === null) return this.waitPort(4000)
     if (!this.starting) this.starting = this.start().finally(() => { this.starting = null })
     return this.starting
@@ -129,7 +134,9 @@ class TicketChannel {
     if (this.ready) return this.ready
     this.ready = new Promise<void>((resolve, reject) => {
       log('opening ticket channel')
-      const proc = spawn('ssh', [...SSH_OPTS, SSH_HOST, `${HERMES_BIN} gateway tickets --serve --json`])
+      const proc = LOCAL
+        ? spawn(HERMES_BIN.replace(/^(\$HOME|~)(?=\/)/, homedir()), ['gateway', 'tickets', '--serve', '--json'])
+        : spawn('ssh', [...SSH_OPTS, SSH_HOST, `${HERMES_BIN} gateway tickets --serve --json`])
       this.proc = proc
       const timer = setTimeout(() => { reject(new Error('The gateway did not respond to the ticket request')); proc.kill() }, 25000)
       let stderr = ''
@@ -141,6 +148,11 @@ class TicketChannel {
         if (msg.type === 'error') { clearTimeout(timer); reject(new Error(`Gateway unavailable: ${msg.error?.message ?? msg.error?.code}`)); return }
         const p = this.pending.get(msg.id)
         if (p) { this.pending.delete(msg.id); p.resolve(msg) }
+      })
+      proc.on('error', e => {  // the hermes binary (local mode) or ssh could not start
+        clearTimeout(timer)
+        if (this.proc === proc) { this.proc = null; this.ready = null }
+        reject(new Error(`Could not start the ticket channel: ${e.message}`))
       })
       proc.on('exit', code => {
         clearTimeout(timer)
@@ -177,7 +189,7 @@ const tickets = new TicketChannel()
 async function openUpstream(): Promise<WebSocket> {
   await tunnel.ensure()
   const ticket = await tickets.ticket('interactive')
-  const ws = new WebSocket(`ws://127.0.0.1:${TUNNEL_PORT}/api/ws`, ['hermes-gateway-v1', `hermes-gateway-ticket.${ticket}`])
+  const ws = new WebSocket(`ws://127.0.0.1:${GATEWAY_PORT}/api/ws`, ['hermes-gateway-v1', `hermes-gateway-ticket.${ticket}`])
   await new Promise<void>((resolve, reject) => {
     const t = setTimeout(() => { ws.terminate(); reject(new Error('The gateway did not open the socket in time')) }, 15000)
     ws.once('open', () => { clearTimeout(t); resolve() })
@@ -193,7 +205,7 @@ async function openUpstream(): Promise<WebSocket> {
 async function gatewayHttp(method: 'GET' | 'PATCH' | 'POST', path: string, profile: string, body?: unknown) {
   await tunnel.ensure()
   const ticket = await tickets.ticket('native-http', profile)
-  const res = await fetch(`http://127.0.0.1:${TUNNEL_PORT}${path}`, {
+  const res = await fetch(`http://127.0.0.1:${GATEWAY_PORT}${path}`, {
     method,
     headers: { 'X-Hermes-Gateway-Ticket': ticket, ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined
@@ -247,7 +259,7 @@ async function serveFile(url: URL, res: ServerResponse) {
   const ticket = await tickets.ticket('native-http', profile)
   const q = new URLSearchParams({ path })
   if (profile) q.set('profile', profile)
-  const upstream = await fetch(`http://127.0.0.1:${TUNNEL_PORT}/api/files/download?${q}`, { headers: { 'X-Hermes-Gateway-Ticket': ticket } })
+  const upstream = await fetch(`http://127.0.0.1:${GATEWAY_PORT}/api/files/download?${q}`, { headers: { 'X-Hermes-Gateway-Ticket': ticket } })
   if (!upstream.ok || !upstream.body) {
     const text = await upstream.text().catch(() => '')
     let detail = text
@@ -444,7 +456,7 @@ wss.on('connection', async client => {
 })
 
 server.listen(BRIDGE_PORT, '127.0.0.1', () => {
-  log(`listening on http://127.0.0.1:${BRIDGE_PORT} (SSH host: ${SSH_HOST})`)
+  log(`listening on http://127.0.0.1:${BRIDGE_PORT} (${LOCAL ? `local gateway on port ${REMOTE_PORT}` : `SSH host: ${SSH_HOST}`})`)
   // Warm up the tunnel and channel so the first connection is instant.
   tunnel.ensure().then(() => tickets.ticket('native-http')).catch(e => log('warm-up failed:', e.message))
 })
