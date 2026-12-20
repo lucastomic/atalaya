@@ -117,6 +117,12 @@ export class Throttle {
   }
 
   succeed(key: string) { this.entries.delete(key) }
+
+  /** Takes back one failure (an attempt counted up front that turned out right). */
+  forgive(key: string) {
+    const e = this.entries.get(key)
+    if (e && --e.fails <= 0) this.entries.delete(key)
+  }
 }
 
 /** Parses a Cookie header into a map (first value wins). */

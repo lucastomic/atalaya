@@ -9,6 +9,10 @@
  *
  * Listens only on 127.0.0.1 and only accepts connections from known local origins.
  * Never writes tickets to logs.
+ *
+ * Team mode (only when a team file exists, see docs/team-mode.md): several named users log in from
+ * their browsers; every route and socket needs a session, each socket's frames go through the
+ * team filter (server/team/filter.ts) and everything is written to the audit log.
  */
 import { spawn, type ChildProcessWithoutNullStreams, type ChildProcess } from 'node:child_process'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -19,7 +23,11 @@ import { homedir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import readline from 'node:readline'
-import { WebSocket, WebSocketServer, type RawData } from 'ws'
+import { WebSocket, WebSocketServer } from 'ws'
+import { TeamRuntime, type Auth } from './team/runtime'
+import { teamConfigPath, userMayUse, fileRootsFor } from './team/config'
+import { TeamFilter, LIMITS, type AuditRecord } from './team/filter'
+import { checkFilePath, checkFilePathReal } from './team/paths'
 
 /**
  * Local config: ~/.config/atalaya/config.json (or the path in ATALAYA_CONFIG).
@@ -65,6 +73,12 @@ const log = (...args: unknown[]) => {
   } catch { /* logging never breaks the bridge */ }
 }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+// Team mode: on when the team file exists. An invalid file stops the bridge (fail closed).
+const TEAM = (() => {
+  try { return TeamRuntime.load(teamConfigPath(), log) } catch (e) { log((e as Error).message); process.exit(1) }
+})()
+const originAllowed = (origin: string) => ALLOWED_ORIGINS.has(origin) || !!TEAM?.cfg.publicOrigins.includes(origin)
 
 // Traffic by kind over the tunnel, summarised once a minute (only minutes above 1 MB).
 const traffic = new Map<string, { n: number; b: number }>()
@@ -250,8 +264,8 @@ const ACTIVE_TYPES = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|appli
  * GET /api/hermes/file?path=/abs/path&profile=p&download=1
  * Streams the gateway's `/api/files/download` (honors its path and size policy).
  */
-async function serveFile(url: URL, res: ServerResponse) {
-  const path = url.searchParams.get('path') ?? ''
+async function serveFile(url: URL, res: ServerResponse, checkedPath?: string) {
+  const path = checkedPath ?? url.searchParams.get('path') ?? ''
   const profile = url.searchParams.get('profile') ?? undefined
   if (!path || path.includes('\0') || !(path.startsWith('/') || path.startsWith('~/'))) { json(res, 400, { error: 'invalid path' }); return }
   if (profile && !PROFILE_RE.test(profile)) { json(res, 400, { error: 'invalid profile' }); return }
@@ -294,16 +308,39 @@ async function readBody(req: IncomingMessage, max = 64_000): Promise<any> {
 }
 
 async function handleApi(req: IncomingMessage, res: ServerResponse) {
-  // CSRF protection: only known local origins (a same-origin GET may omit Origin).
+  // CSRF protection: only known origins (a same-origin GET may omit Origin).
   const origin = req.headers.origin
-  if (origin && !ALLOWED_ORIGINS.has(origin)) { json(res, 403, { error: 'origin not allowed' }); return }
+  if (origin && !originAllowed(origin)) { json(res, 403, { error: 'origin not allowed' }); return }
   if (req.method !== 'GET' && !origin) { json(res, 403, { error: 'missing origin' }); return }
   const url = new URL(req.url ?? '/', 'http://x')
   try {
+    if (url.pathname.startsWith('/api/atalaya/')) {
+      if (!TEAM) {
+        if (req.method === 'GET' && url.pathname === '/api/atalaya/me') json(res, 200, { team: false })
+        else json(res, 404, { error: 'not found' })
+      } else if (!(await TEAM.handle(req, res, url, json, readBody))) json(res, 404, { error: 'not found' })
+      return
+    }
+    // Team mode: every /api/hermes route needs a session, and profiles are checked per route.
+    let auth: Auth | null = null
+    if (TEAM) {
+      auth = TEAM.auth(req)
+      if (!auth) { json(res, 401, { error: 'not logged in' }); return }
+    }
+    const user = auth?.user.name ?? null
+    const audit = (entry: Omit<AuditRecord, 'kind'> & { kind: AuditRecord['kind'] | 'http'; path?: string }) => { if (TEAM) TEAM.write(req, user, { path: url.pathname, ...entry }) }
+    /** In team mode, false (and a 403) when the user may not use this profile. */
+    const mayUse = (profile: unknown, extra: Partial<AuditRecord> = {}) => {
+      if (!auth || userMayUse(auth.user, profile)) return true
+      audit({ kind: 'denied', reason: 'profile_not_allowed', profile: typeof profile === 'string' ? profile.slice(0, 64) : undefined, ...extra })
+      json(res, 403, { error: 'profile not allowed' })
+      return false
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/hermes/client-log') {
       // The UI reports why its connection dropped (it cannot write files itself).
       const { window: win, message } = await readBody(req, 4000)
-      log(`[ui ${String(win ?? '?').slice(0, 20)}]`, String(message ?? '').replace(/[\r\n]+/g, ' ').slice(0, 500))
+      log(`[ui ${String(win ?? '?').slice(0, 20)}${user ? ` ${user}` : ''}]`, String(message ?? '').replace(/[\r\n]+/g, ' ').slice(0, 500))
       json(res, 200, { ok: true })
       return
     }
@@ -311,12 +348,18 @@ async function handleApi(req: IncomingMessage, res: ServerResponse) {
       const profile = url.searchParams.get('profile') ?? ''
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 30) || 30, 1), 200)
       if (!PROFILE_RE.test(profile)) { json(res, 400, { error: 'invalid profile' }); return }
-      json(res, 200, { profile, sessions: await conversations(profile, limit) })
+      if (!mayUse(profile)) return
+      const sessions = await conversations(profile, limit)
+      if (TEAM) for (const r of sessions) TEAM.directory.learn(profile, r.id)
+      json(res, 200, { profile, sessions })
       return
     }
     if (req.method === 'POST' && url.pathname === '/api/hermes/read') {
       const { profile, session_id, unread, revision } = await readBody(req)
       if (!PROFILE_RE.test(profile ?? '') || typeof session_id !== 'string' || !session_id) { json(res, 400, { error: 'invalid parameters' }); return }
+      if (!mayUse(profile, { session_id })) return
+      if (TEAM?.directory.foreign(profile, session_id)) { audit({ kind: 'denied', reason: 'session_not_allowed', profile, session_id }); json(res, 403, { error: 'session not allowed' }); return }
+      audit({ kind: 'http', profile, session_id })
       // Write with concurrency control: request_id + expected revision. If the revision sent by
       // the UI is stale, the row is re-read and the write retried once.
       const patch = (expected_revision: number) => gatewayHttp('PATCH', `/api/sessions/${encodeURIComponent(session_id)}`, profile,
@@ -335,7 +378,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse) {
       return
     }
     if (req.method === 'GET' && url.pathname === '/api/hermes/config') {
-      json(res, 200, { name: process.env.ATALAYA_NAME ?? CONFIG.name ?? null, sshHost: SSH_HOST, language: process.env.ATALAYA_LANG ?? CONFIG.language ?? null })
+      if (auth) json(res, 200, { name: auth.user.displayName ?? auth.user.name, sshHost: null, language: process.env.ATALAYA_LANG ?? CONFIG.language ?? null, team: true })
+      else json(res, 200, { name: process.env.ATALAYA_NAME ?? CONFIG.name ?? null, sshHost: SSH_HOST, language: process.env.ATALAYA_LANG ?? CONFIG.language ?? null })
       return
     }
     if (req.method === 'POST' && url.pathname === '/api/hermes/image-upload') {
@@ -343,12 +387,29 @@ async function handleApi(req: IncomingMessage, res: ServerResponse) {
       // which is then sent in prompt.submit as attachments: [{path, mime}].
       const { profile, data_url, filename } = await readBody(req, 40_000_000)
       if (!PROFILE_RE.test(profile ?? '') || typeof data_url !== 'string' || !data_url.startsWith('data:image/')) { json(res, 400, { error: 'invalid image' }); return }
+      if (!mayUse(profile)) return
       const r = await gatewayHttp('POST', `/api/chat/image-upload?profile=${encodeURIComponent(profile)}`, profile, { data_url, filename: String(filename ?? 'image').slice(0, 120) })
+      if (TEAM && user) { TEAM.addUpload(user, r.path); audit({ kind: 'http', profile, attachments: [String(r.name ?? filename ?? 'image').slice(0, 120)] }) }
       json(res, 200, { path: r.path, mime: r.mime_type, name: r.name, bytes: r.bytes })
       return
     }
     if (req.method === 'GET' && url.pathname === '/api/hermes/file') {
-      await serveFile(url, res)
+      if (!TEAM || !auth) { await serveFile(url, res); return }
+      const profile = url.searchParams.get('profile')
+      if (!profile) { audit({ kind: 'denied', reason: 'profile_required' }); json(res, 400, { error: 'profile required' }); return }
+      if (!PROFILE_RE.test(profile)) { json(res, 400, { error: 'invalid profile' }); return }
+      if (!mayUse(profile)) return
+      // The file must sit under one of the profile's roots; in local mode symlinks are resolved too.
+      const roots = fileRootsFor(TEAM.cfg, profile)
+      const raw = url.searchParams.get('path')
+      const verdict = LOCAL ? await checkFilePathReal(raw, roots, homedir()) : checkFilePath(raw, roots, homedir())
+      if (!verdict.ok) {
+        audit({ kind: 'denied', reason: `file: ${verdict.reason}`, profile, attachments: [String(raw ?? '').slice(0, 300)] })
+        json(res, 403, { error: verdict.reason })
+        return
+      }
+      audit({ kind: 'http', profile, attachments: [verdict.path] })
+      await serveFile(url, res, verdict.path)
       return
     }
     json(res, 404, { error: 'not found' })
@@ -374,19 +435,27 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse) {
 }
 
 const server = createServer((req, res) => {
-  if (req.url === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, host: SSH_HOST })); return }
-  if (req.url?.startsWith('/api/hermes/')) { void handleApi(req, res); return }
+  if (req.url === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(TEAM ? { ok: true } : { ok: true, host: SSH_HOST })); return }
+  if (req.url?.startsWith('/api/hermes/') || req.url?.startsWith('/api/atalaya/')) { void handleApi(req, res); return }
   if (PROD) { void serveStatic(req, res); return }
   res.writeHead(404).end('In development the UI is served by Vite at http://127.0.0.1:5173')
 })
 
+// Team mode: the login behind each accepted upgrade, for its 'connection' handler.
+const socketAuth = new WeakMap<IncomingMessage, Auth>()
+
 const wss = new WebSocketServer({
   server,
   path: '/ws',
-  verifyClient: ({ origin }: { origin?: string }) => {
-    const ok = !origin || ALLOWED_ORIGINS.has(origin)
-    if (!ok) log('connection rejected from origin', origin)
-    return ok
+  ...(TEAM ? { maxPayload: LIMITS.maxFrame } : {}),
+  verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }, done: (ok: boolean, code?: number) => void) => {
+    if (origin && !originAllowed(origin)) { log('connection rejected from origin', origin); done(false, 403); return }
+    if (TEAM) {
+      const a = TEAM.auth(req)
+      if (!a) { done(false, 401); return }
+      socketAuth.set(req, a)
+    }
+    done(true)
   }
 })
 
@@ -394,20 +463,35 @@ const status = (client: WebSocket, state: string, message?: string) => {
   if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ jsonrpc: '2.0', method: 'atalaya.status', params: { state, message } }))
 }
 
-wss.on('connection', async client => {
-  const queue: RawData[] = []
+wss.on('connection', async (client, req) => {
+  const queue: string[] = []
   let upstream: WebSocket | null = null
   let closed = false
   const methods = new Map<string, string>()  // request id → method, to name large replies in the log
+  // Team mode: this socket's user and filter (every frame, both ways, goes through it).
+  const auth = TEAM ? socketAuth.get(req) : undefined
+  if (TEAM && !auth) { client.close(4401, 'not logged in'); return }
+  const team = TEAM && auth ? TEAM : null
+  const filter = team && auth ? new TeamFilter(() => team.filterUser(auth.user.name), team.directory, () => team.uploadsFor(auth.user.name)) : null
+  const record = (r: AuditRecord | undefined) => { if (r && team && auth) team.write(req, auth.user.name, r) }
+  if (team && auth) team.addSocket(auth.token, client)
+  const toUpstream = (text: string) => { if (upstream?.readyState === WebSocket.OPEN) upstream.send(text); else queue.push(text) }
   client.on('message', data => {
-    const head = data.toString().slice(0, 200)
+    const raw = data.toString()
+    const head = raw.slice(0, 200)
     const id = /"id":"([^"]{1,40})"/.exec(head)?.[1], method = /"method":"([^"]{1,60})"/.exec(head)?.[1]
     if (id && method) { methods.set(id, method); if (methods.size > 500) methods.delete(methods.keys().next().value!) }
-    if (upstream?.readyState === WebSocket.OPEN) upstream.send(data.toString()); else queue.push(data)
+    if (!filter) { toUpstream(raw); return }
+    if (!team!.alive(auth!.token)) { client.close(4401, 'logged out'); return }
+    const v = filter.fromClient(raw)
+    record(v.audit)
+    if (v.toClient && client.readyState === WebSocket.OPEN) client.send(v.toClient)
+    if (v.toGateway) toUpstream(v.toGateway)
   })
   const opened = Date.now()
   client.on('close', (code, reason) => {
     closed = true
+    if (team && auth) team.removeSocket(auth.token, client)
     log(`window socket closed (${code}${reason.toString() ? ' ' + reason.toString() : ''}) after ${Math.round((Date.now() - opened) / 1000)} s`)
     upstream?.close()
   })
@@ -418,9 +502,9 @@ wss.on('connection', async client => {
     upstream = await openUpstream()
     if (closed) { upstream.close(); return }
     log(`socket opened in ${Date.now() - t0} ms`)
-    for (const d of queue.splice(0)) upstream.send(d.toString())
+    for (const d of queue.splice(0)) upstream.send(d)
     upstream.on('message', d => {
-      const text = d.toString()
+      let text = d.toString()
       if (text.length > 2000) {
         const head = text.slice(0, 300)
         const method = /"method":"([^"]{1,60})"/.exec(head)?.[1]
@@ -438,6 +522,13 @@ wss.on('connection', async client => {
           if (r && typeof r === 'object') m += ` [${Object.keys(r).slice(0, 12).join(',')}]`
         } catch { /* not JSON */ }
         log(`large gateway frame: ${(text.length / 1048576).toFixed(1)} MB (${m})`)
+      }
+      if (filter) {
+        const v = filter.fromGateway(text)
+        for (const a of v.audit ?? []) record(a)
+        for (const answer of v.toGateway ?? []) upstream?.send(answer)  // sudo/secret/unsupported: answered empty
+        if (v.toClient === undefined) return
+        text = v.toClient
       }
       if (client.readyState === WebSocket.OPEN) client.send(text)
     })
