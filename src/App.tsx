@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Inbox, Moon, PanelLeftOpen, Sun, AppWindow } from 'lucide-react'
+import { Inbox, LogOut, Moon, PanelLeftOpen, Sun, AppWindow } from 'lucide-react'
 import { actions, useStore } from './lib/store'
 import { displayName, orbOf, shortRole } from './lib/agents'
 import { convStatus } from './lib/status'
@@ -8,6 +8,7 @@ import { PaneView } from './components/PaneView'
 import { Launcher, Switcher } from './components/Launcher'
 import { InboxRail } from './components/InboxRail'
 import { Viewer } from './components/Viewer'
+import { Login } from './components/Login'
 import { AgentChip, Button, Greeting, Mark, type Status } from './ui/ds'
 import { canOpenWindows, isDesktop, isMainWindow, setDockBadge } from './lib/desktop'
 import { t, tn } from './lib/i18n'
@@ -31,6 +32,8 @@ export function App() {
   const orphan = useStore(s => s.orphanAsks.length)
   const userName = useStore(s => s.userName)
   const lang = useStore(s => s.lang)
+  const team = useStore(s => s.team)
+  const needsLogin = useStore(s => s.needsLogin)
   const keys = paneKeys ? paneKeys.split('|') : []
 
   const working = panes.filter(p => p.status === 'working').length + Object.values(conversations).filter(c => c.running && !panes.some(p => p.sessionId === c.id)).length
@@ -87,6 +90,8 @@ export function App() {
   const workingText = working ? tn('app.working', working) : ''
   const needsText = needs ? tn('app.needs', needs) : ''
 
+  if (needsLogin) return <Login />
+
   return (
     <div className="app" key={lang}>
       {sidebarOpen && <Sidebar />}
@@ -104,6 +109,12 @@ export function App() {
             ))}
           </div>
           <div className="top-actions">
+            {team && (
+              <div className="team-user" title={t('team.loggedInAs', { name: team.displayName })}>
+                <span className="team-user-name">{team.displayName}</span>
+                <button className="at-icon-btn" onClick={() => void actions.logout()} aria-label={t('team.logout')} title={t('team.logout')}><LogOut size={16} strokeWidth={1.5} /></button>
+              </div>
+            )}
             <div className="theme-toggle" role="group" aria-label={t('app.theme')}>
               <button className={theme === 'light' ? 'is-on' : ''} aria-label={t('app.themeLight')} aria-pressed={theme === 'light'} onClick={() => actions.setTheme('light')}><Sun size={16} strokeWidth={1.5} /></button>
               <button className={theme === 'dark' ? 'is-on' : ''} aria-label={t('app.themeDark')} aria-pressed={theme === 'dark'} onClick={() => actions.setTheme('dark')}><Moon size={16} strokeWidth={1.5} /></button>

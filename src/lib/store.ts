@@ -91,6 +91,9 @@ interface State {
   elsewhere: Record<string, string>
   /** Pending approvals/questions in the other windows (for the Dock badge). */
   remoteNeeds: Record<string, number>
+  /** Team mode (a shared bridge on the server): the logged-in user, or `needsLogin` before logging in. */
+  team: { name: string; displayName: string } | null
+  needsLogin: boolean
 }
 
 // Each window keeps its own panels; the main one keeps the original key.
@@ -116,12 +119,24 @@ const saved = load()
 export const useStore = create<State>(() => ({
   conn: 'idle', connError: null, profiles: [], conversations: {}, convLoaded: false, cron: null, panes: [], focused: null,
   launcher: { open: false, replace: false }, switcher: false, theme: saved.theme ?? 'dark', inboxOpen: saved.inboxOpen ?? false, sidebarOpen: saved.sidebarOpen ?? true,
-  viewer: { tabs: [], active: null, width: saved.viewerWidth ?? Math.round(Math.min(760, Math.max(420, (typeof window !== 'undefined' ? window.innerWidth : 1440) * 0.42))) }, orphanAsks: [], modelOptions: {}, droppedFiles: null, userName: null, lang: getLang(), elsewhere: {}, remoteNeeds: {}
+  viewer: { tabs: [], active: null, width: saved.viewerWidth ?? Math.round(Math.min(760, Math.max(420, (typeof window !== 'undefined' ? window.innerWidth : 1440) * 0.42))) }, orphanAsks: [], modelOptions: {}, droppedFiles: null, userName: null, lang: getLang(), elsewhere: {}, remoteNeeds: {},
+  team: null, needsLogin: false
 }))
 
 const set = useStore.setState
 const get = useStore.getState
 let gw: Gateway
+let started = false
+
+/** Team mode: when the connection drops, check the login still holds; if not, show the login screen. */
+let loginCheck: ReturnType<typeof setTimeout> | null = null
+function checkLogin() {
+  if (loginCheck || !get().team) return
+  loginCheck = setTimeout(() => {
+    loginCheck = null
+    fetch('/api/atalaya/me').then(r => r.json()).then(me => { if (me?.team && !me.user) location.reload() }).catch(() => {})
+  }, 1500)
+}
 
 // ---------------------------------------------------------------- windows
 
@@ -649,10 +664,40 @@ async function detach(pane: Pane) {
 
 export const actions = {
   init() {
-    if (gw) return
+    if (started) return
+    started = true
     setupWindows()
+    // Team mode needs a login before anything talks to Hermes; a bridge without team mode says team: false.
+    fetch('/api/atalaya/me').then(r => (r.ok ? r.json() : null)).catch(() => null).then(me => {
+      if (me?.team && !me.user) { set({ needsLogin: true }); return }
+      if (me?.team) set({ team: { name: me.user.name, displayName: me.user.displayName ?? me.user.name } })
+      actions.connect()
+    })
+  },
+
+  /** Team mode: logs in; reloads on success, returns the error to show otherwise. */
+  async login(name: string, password: string): Promise<string | null> {
+    try {
+      const res = await fetch('/api/atalaya/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, password }) })
+      if (res.ok) { location.reload(); return null }
+      const body = await res.json().catch(() => ({}))
+      if (res.status === 401) return t('team.invalid')
+      if (res.status === 429) return t('team.throttled', { n: body.retryAfter ?? 30 })
+      if (res.status === 503) return t('team.busy')
+      return t('team.error', { error: body.error ?? res.status })
+    } catch (e) {
+      return t('team.error', { error: e instanceof Error ? e.message : String(e) })
+    }
+  },
+
+  async logout() {
+    try { await fetch('/api/atalaya/logout', { method: 'POST' }) } finally { location.reload() }
+  },
+
+  connect() {
+    if (gw) return
     gw = new Gateway(bridgeUrl())
-    gw.onState = (conn, connError) => set({ conn, connError })
+    gw.onState = (conn, connError) => { set({ conn, connError }); if (conn !== 'open') checkLogin() }
     gw.onEvent = onEvent
     gw.onServerRequest = onServerRequest
     gw.onReady = async () => {

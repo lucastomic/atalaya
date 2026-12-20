@@ -14,10 +14,11 @@ import viewer from '../i18n/viewer'
 import ds from '../i18n/ds'
 import store from '../i18n/store'
 import lib from '../i18n/lib'
+import team from '../i18n/team'
 
 export type Lang = 'en' | 'es'
 type Dict = Record<string, string>
-const parts: { en: Dict; es: Dict }[] = [app, sidebar, launcher, inbox, pane, model, viewer, ds, store, lib]
+const parts: { en: Dict; es: Dict }[] = [app, sidebar, launcher, inbox, pane, model, viewer, ds, store, lib, team]
 const dict: Record<Lang, Dict> = { en: {}, es: {} }
 for (const p of parts) { Object.assign(dict.en, p.en); Object.assign(dict.es, p.es) }
 
